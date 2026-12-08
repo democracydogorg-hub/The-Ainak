@@ -162,9 +162,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: AinakColors.surface,
         title: const Text('Hide the login list?'),
         content: const Text(
-          'The sign-in screen will stop showing the ids and the shared password. '
-          'Make sure every password has been changed first — and that this list '
-          'is written down somewhere safe.',
+          'The sign-in screen never shows login ids or passwords. Tap Hide to also '
+          'hide the "Your own login" help note. Make sure every password has been '
+          'changed first — and that the paper list is kept somewhere safe.',
           style: TextStyle(fontSize: 12.5, height: 1.45),
         ),
         actions: [

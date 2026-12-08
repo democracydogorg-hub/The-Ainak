@@ -21,7 +21,7 @@ void main() {
     expect(inr(-250.5), '-₹250.50');
   });
 
-  testWidgets('login screen asks for id + password and lists the build logins', (
+  testWidgets('login screen asks for id + password and never shows credentials', (
     tester,
   ) async {
     Db.folderOverride = Directory.systemTemp
@@ -40,7 +40,6 @@ void main() {
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 800));
     });
-    // the login check resolves a moment later; let the next frame see it
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
@@ -53,14 +52,14 @@ void main() {
     expect(find.text('All data is stored on this phone'), findsOneWidget);
     // a fresh install has logins, so it never shows the owner signup
     expect(find.text('Set up this phone'), findsNothing);
-    // the shipped logins are listed, so the shop can actually get in
-    expect(find.text('Logins for this build'), findsOneWidget);
-    expect(find.text('owner@theainak.in'), findsOneWidget);
-    expect(find.text('nar@theainak.in'), findsOneWidget);
-    expect(find.text(pass), findsOneWidget);
-    // tapping an entry fills the form rather than signing in silently
-    await tester.tap(find.text('sig@theainak.in'));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text(pass), findsOneWidget);
+
+    // THE RULE: no login id and no password is ever printed on the phone
+    expect(find.text('Logins for this build'), findsNothing);
+    for (final a in DemoAccounts.accounts) {
+      expect(find.text(a.$2), findsNothing, reason: '${a.$2} must not be shown');
+      expect(find.text(a.$5), findsNothing, reason: '${a.$5} must not be shown');
+    }
+    expect(find.text(DemoAccounts.password), findsNothing);
+    expect(find.text('Your own login'), findsOneWidget);
   });
 }

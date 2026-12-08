@@ -26,7 +26,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscure = true;
   bool _checking = true;
   bool _firstRun = false;
-  bool _demo = false;
+  /// true while the owner still wants the "Your own login" help note on screen
+  bool _help = false;
   String? _err;
 
   // ---- first-run setup fields
@@ -42,19 +43,19 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _check() async {
     bool first;
-    bool demo = false;
+    bool help = false;
     try {
+      help = await DemoAccounts.isDemoDevice();
       // The shipped build creates its logins itself (DemoAccounts.seedIfEmpty),
       // so normally there is always a login to sign in with.
       first = !(await Repo.hasUsers());
-      demo = await DemoAccounts.isDemoDevice();
     } catch (_) {
       first = false;
     }
     if (mounted) {
       setState(() {
         _firstRun = first;
-        _demo = demo;
+        _help = help;
         _checking = false;
       });
     }
@@ -130,9 +131,11 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  /// The logins this build ships with. Tap one to fill the form above.
-  Widget _demoLoginsCard() {
-    final style = const TextStyle(fontSize: 11, color: AinakColors.muted);
+  /// Sign-in help. Deliberately contains NO login ids and NO passwords: the
+  /// ids/passwords are handed out on paper (AINAK-LOGINS.md), never shown on
+  /// the phone, so a phone lying on the counter gives nothing away.
+  Widget _helpCard() {
+    const style = TextStyle(fontSize: 11, height: 1.5, color: AinakColors.muted);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: BoxDecoration(
@@ -144,78 +147,25 @@ class _LoginScreenState extends State<LoginScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: [
-              const Icon(
-                Icons.key_outlined,
-                size: 14,
-                color: AinakColors.brand,
-              ),
-              const SizedBox(width: 6),
-              const Text(
-                'Logins for this build',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              const Spacer(),
+            children: const [
+              Icon(Icons.lock_outline, size: 14, color: AinakColors.brand),
+              SizedBox(width: 6),
               Text(
-                DemoAccounts.password,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: AinakColors.brand,
-                ),
+                'Your own login',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ],
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 6),
           Text(
-            'Tap a login to fill it in. Same password for all of them.',
+            'Sign in with the login id and password given to you for this counter. '
+            'Every person has a different password — do not share yours.',
             style: style,
           ),
-          const SizedBox(height: 8),
-          for (final (name, email, role, code, pass) in DemoAccounts.accounts)
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => setState(() {
-                _email.text = email;
-                _pass.text = pass;
-                _err = null;
-              }),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 46,
-                      child: Text(
-                        code ?? 'ALL',
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: AinakColors.cyan,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        email,
-                        style: const TextStyle(fontSize: 11.5),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Text(
-                      role == 'accountant' ? 'read-only' : role,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: AinakColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
-            'Change these before the app carries real bills (Setup → Change my password).',
+            'Forgotten it? The owner signs in and resets it from '
+            'Setup → Reset a staff password.',
             style: style,
           ),
         ],
@@ -550,9 +500,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
-                    if (_demo) ...[
+                    if (_help) ...[
                       const SizedBox(height: 18),
-                      _demoLoginsCard(),
+                      _helpCard(),
                     ],
                     if (!_firstRun) ...[
                       const SizedBox(height: 8),

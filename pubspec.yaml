@@ -1,7 +1,7 @@
 name: the_ainak
 description: "The Ainak — Optical ERP. Fully offline: billing, GST invoices, stock, HO→branch transfers, payments, reports. Data stored on the device."
 publish_to: 'none'
-version: 3.4.1+36
+version: 3.4.2+37
 
 environment:
   sdk: ^3.14.2
