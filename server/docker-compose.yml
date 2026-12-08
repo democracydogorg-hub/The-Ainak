@@ -1,0 +1,13 @@
+# docker compose up -d      (on the shop PC, a mini-PC or a VPS)
+services:
+  ainak:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ainak-data:/data
+    environment:
+      AINAK_ALLOW_BOOTSTRAP: "1"     # set to 0 after the owner account exists
+volumes:
+  ainak-data:

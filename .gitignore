@@ -18,3 +18,7 @@ android/app/.cxx/
 .vscode/
 # generated
 *.g.dart.lock
+
+# the server's live data never goes into git
+server/data/
+server/__pycache__/
