@@ -33,13 +33,28 @@ class Session {
   static bool get isOwner => role == 'owner';
   static bool get isAccountant => role == 'accountant';
 
+  /// Head-office staff (the `ho@` login) sit in the HO shop as a manager.
+  /// They run the godown, so they get the owner's day-to-day rights there
+  /// (suppliers, purchases, stock view) but not the owner-only ones
+  /// (passwords, wiping data, opening branches).
+  static bool get isHoStaff => !isOwner && role == 'manager' && isHqShop;
+
+  /// Owner or Head Office: the two logins that run the whole chain.
+  static bool get managesChain => isOwner || isHoStaff;
+
+  /// Services / custom lines: the owner, HO and branch managers may bill work
+  /// with no stock (eye test, repair, fitting). Not the accountant.
+  static bool canSellService() => role != 'accountant';
+
   static bool canSell() => role != 'accountant' && !isHqShop;
-  static bool canPurchase() => isOwner; // HO may buy; branches never
+  static bool canPurchase() => managesChain; // HO + owner buy; branches never
   static bool canTransfer() => role == 'owner' || role == 'manager';
   static bool canAddBranch() => isOwner;
   static bool canSeeReports() => true;
-  static bool canBackup() => isOwner || isAccountant;
+  static bool canBackup() => isOwner || isAccountant || isHoStaff;
   static bool canEditProducts() => isOwner || role == 'manager';
+  static bool canManageSuppliers() => managesChain;
+  static bool canSeeAllShopsAllowed() => isOwner || isAccountant || isHoStaff;
 
   /// True when the working shop is the Head Office (HO does not sell).
   static bool isHqShop = false;
@@ -90,6 +105,22 @@ class Product {
         salePrice = ((m['sale_price'] ?? 0) as num).toDouble(),
         gstPct = ((m['gst_pct'] ?? 0) as num).toDouble(),
         lowStock = (m['low_stock'] ?? 0) as int;
+}
+
+class Supplier {
+  final int id;
+  final String name, contactPerson, phone, email, gstin, address, notes;
+  final bool active;
+  Supplier(Map<String, dynamic> m)
+      : id = m['id'] as int,
+        name = (m['name'] ?? '') as String,
+        contactPerson = (m['contact_person'] ?? '') as String,
+        phone = (m['phone'] ?? '') as String,
+        email = (m['email'] ?? '') as String,
+        gstin = (m['gstin'] ?? '') as String,
+        address = (m['address'] ?? '') as String,
+        notes = (m['notes'] ?? '') as String,
+        active = (m['active'] ?? 1) == 1;
 }
 
 /// Eye-test / prescription captured at the counter (the Rx slip of the earlier
@@ -144,13 +175,54 @@ class CartLine {
   int qty;
   double rate;
   double gstPct;
+
+  /// A service line (eye test, fitting, repair, delivery, lens edging…) has no
+  /// stock row and never touches inventory — the shop can bill work it does
+  /// not hold as goods.
+  final bool isService;
+
+  /// Free-text item typed at the counter ("Zeiss lens 1.67 pair"). Only used
+  /// when the line is not tied to a catalogue product.
+  final String customName;
+
   CartLine(this.product, {this.qty = 1})
       : rate = product.salePrice,
-        gstPct = product.gstPct;
+        gstPct = product.gstPct,
+        isService = product.category == kServiceCategory,
+        customName = '';
+
+  /// A line that exists only on this bill: a service, a repair, a special
+  /// order, or any item not (yet) in the catalogue. Stock is not checked and
+  /// not reduced for it.
+  CartLine.custom({
+    required String name,
+    this.qty = 1,
+    required this.rate,
+    this.gstPct = 0,
+    this.isService = false,
+  })  : customName = name.trim(),
+        product = Product({
+          'id': 0,
+          'sku': '',
+          'name': name.trim(),
+          'category': isService ? kServiceCategory : 'Custom',
+          'sale_price': rate,
+          'gst_pct': gstPct,
+        });
+
+  /// What prints on the bill and in the reports.
+  String get name => customName.isEmpty ? product.name : customName;
+
+  /// True when this line draws down stock (i.e. it is a catalogue item).
+  bool get hasStock => product.id > 0 && !isService;
+
   double get base => qty * rate;
   double get tax => base * gstPct / 100;
   double get total => base + tax;
 }
+
+/// Category used for labour / service lines: eye tests, repairs, fitting, delivery.
+const String kServiceCategory = 'Services';
 
 /// How the bill is taxed.
 enum GstMode {

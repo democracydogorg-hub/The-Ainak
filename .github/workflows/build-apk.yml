@@ -1,6 +1,6 @@
 name: Build Ainak APK
 
-# Builds The Ainak v3.4.0 on GitHub's machines and gives you a signed APK to download.
+# Builds The Ainak v3.5.0 on GitHub's machines and gives you a signed APK to download.
 # Needs two repository secrets (Settings -> Secrets and variables -> Actions):
 #   KEYSTORE_B64  - theainak.keystore, base64 in one line (see BUILD-APK.md, Way 1)
 #   KEY_PASSWORD  - the keystore password
@@ -44,8 +44,11 @@ jobs:
       - name: Dependencies
         run: flutter pub get
 
-      - name: Tests (billing, GST, access rules)
-        run: flutter test --concurrency=1 test/offline_test.dart test/access_test.dart
+      # every suite: money rules, access rules, the four v3.5 features, and the
+      # screen sweep that renders each screen on a phone window and taps the
+      # buttons (so a dead button or an overflow fails the build, not the shop).
+      - name: Tests (money, access, v3.5 features, every screen)
+        run: flutter test --concurrency=1
 
       - name: Build the universal APK
         env:
@@ -59,12 +62,12 @@ jobs:
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk \
-             dist/The-Ainak-v3.4.0-universal.apk
-          sha256sum dist/The-Ainak-v3.4.0-universal.apk > dist/The-Ainak-v3.4.0-universal.apk.sha256
+             dist/The-Ainak-v3.5.0-universal.apk
+          sha256sum dist/The-Ainak-v3.5.0-universal.apk > dist/The-Ainak-v3.5.0-universal.apk.sha256
           ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: The-Ainak-v3.4.0-universal
+          name: The-Ainak-v3.5.0-universal
           path: dist/*
           if-no-files-found: error

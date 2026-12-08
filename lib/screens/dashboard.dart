@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../theme.dart';
+import 'branch.dart';
 import 'sales.dart';
 
 /// Home tab: today's numbers straight from the phone database.
@@ -223,7 +224,7 @@ class _DashboardTabState extends State<DashboardTab> {
           ],
           if (_perf.isNotEmpty) ...[
             const SizedBox(height: 18),
-            _sectionTitle('Shop-wise (all branches)'),
+            _sectionTitle('Shop-wise (all branches) — tap a branch to open it'),
             const SizedBox(height: 8),
             Card(
               child: Column(
@@ -244,6 +245,14 @@ class _DashboardTabState extends State<DashboardTab> {
                         '${r['shop_code']} · ${r['shop_name'].toString().replaceFirst('The Ainak — ', '')}',
                         style: const TextStyle(fontSize: 13),
                       ),
+                      onTap: () async {
+                        final shop = (await Repo.shops())
+                            .firstWhere((s) => s.id == (r['id'] as int));
+                        if (!context.mounted) return;
+                        await Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => BranchScreen(shop: shop)));
+                        _load();
+                      },
                       subtitle: Text(
                         '${r['bills']} bills · due ${Money.inr(r['due'] as num, decimals: false)}',
                         style: const TextStyle(

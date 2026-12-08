@@ -117,6 +117,11 @@ class _BillingScreenState extends State<BillingScreen>
 
   void _add(Product p) {
     setState(() {
+      if (p.category == kServiceCategory) {
+        // services are never merged by product id — each one is its own line
+        _cart.add(CartLine(p));
+        return;
+      }
       final i = _cart.indexWhere((l) => l.product.id == p.id);
       if (i >= 0) {
         _cart[i].qty++;
@@ -127,6 +132,13 @@ class _BillingScreenState extends State<BillingScreen>
   }
 
   Future<void> _qty(CartLine l, int delta) async {
+    if (!l.hasStock) {
+      setState(() {
+        l.qty += delta;
+        if (l.qty <= 0) _cart.remove(l);
+      });
+      return;
+    }
     final shopId = Session.activeShopId;
     final avail = shopId == null ? 0 : await ShopStock.of(shopId, l.product.id);
     if (delta > 0 && l.qty + 1 > avail) {
@@ -157,8 +169,11 @@ class _BillingScreenState extends State<BillingScreen>
         padding: EdgeInsets.only(
             left: 18, right: 18, top: 16, bottom: 18 + MediaQuery.of(ctx).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(l.product.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-          Text('${l.product.sku} · MRP ${Money.inr(l.product.salePrice, decimals: false)}',
+          Text(l.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          Text(
+              l.hasStock
+                  ? '${l.product.sku} · MRP ${Money.inr(l.product.salePrice, decimals: false)}'
+                  : 'Service / custom item · no stock',
               style: const TextStyle(fontSize: 11, color: AinakColors.muted)),
           const SizedBox(height: 14),
           Row(children: [
@@ -312,12 +327,6 @@ class _BillingScreenState extends State<BillingScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (Session.isHqShop && !Session.isOwner) {
-      return _blocked(
-        'Head Office does not bill customers',
-        'HO receives stock from suppliers and transfers it to the branches. Open a branch (top-right shop icon) to create bills.',
-      );
-    }
     if (Session.isAccountant) {
       return _blocked('Accountant login is view-only',
           'Use the reports and payments pages. Billing is done by branch staff.');
@@ -347,8 +356,11 @@ class _BillingScreenState extends State<BillingScreen>
                 height: 44,
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   const Icon(Icons.add_circle_outline, size: 16),
-                  const SizedBox(width: 6),
-                  const Text('NEW'),
+                  const SizedBox(width: 4),
+                  const Flexible(
+                    child: Text('NEW',
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                   if (_saved.isNotEmpty) ...[
                     const SizedBox(width: 6),
                     _badge('${_saved.length}'),
@@ -359,8 +371,11 @@ class _BillingScreenState extends State<BillingScreen>
                 height: 44,
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   const Icon(Icons.inventory_2_outlined, size: 16),
-                  const SizedBox(width: 6),
-                  const Text('SAVED'),
+                  const SizedBox(width: 4),
+                  const Flexible(
+                    child: Text('SAVED',
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                   if (_saved.isNotEmpty) ...[
                     const SizedBox(width: 6),
                     _badge('${_saved.length}'),
@@ -404,7 +419,7 @@ class _BillingScreenState extends State<BillingScreen>
           controller: _search,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            hintText: 'Search frames, lenses, sunglasses…',
+            hintText: 'Search frames, lenses, sunglasses, services…',
             prefixIcon: const Icon(Icons.search, size: 20),
             suffixIcon: _search.text.isEmpty
                 ? null
@@ -496,6 +511,36 @@ class _BillingScreenState extends State<BillingScreen>
         Row(children: [
           Text('${_cart.length} items',
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          const SizedBox(width: 8),
+          if (Session.canSellService())
+            Flexible(
+              fit: FlexFit.loose,
+              child: InkWell(
+              onTap: _addServiceLine,
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AinakColors.cyan.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AinakColors.cyan.withValues(alpha: 0.5)),
+                ),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.build_circle_outlined, size: 13, color: AinakColors.cyan),
+                  SizedBox(width: 4),
+                  Flexible(
+                    child: Text('Service / no stock',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: AinakColors.cyan)),
+                  ),
+                ]),
+              ),
+              ),
+            ),
           if (_gstMode == GstMode.none)
             Container(
               margin: const EdgeInsets.only(left: 8),
@@ -531,9 +576,20 @@ class _BillingScreenState extends State<BillingScreen>
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Row(children: [
                       Expanded(
-                        child: Text(l.product.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11.5)),
+                        child: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                color: l.hasStock ? AinakColors.text : AinakColors.cyan)),
                       ),
+                      if (!l.hasStock)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 4),
+                          child: Text('no stock',
+                              style: TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AinakColors.cyan)),
+                        ),
                       InkWell(
                         onTap: () => setState(() => _cart.remove(l)),
                         child: const Icon(Icons.close, size: 14, color: AinakColors.muted),
@@ -865,6 +921,135 @@ class _BillingScreenState extends State<BillingScreen>
           visualDensity: VisualDensity.compact,
         ),
       );
+
+
+  /// Bill work with no stock behind it: an eye test, a repair, fitting,
+  /// delivery, a special order — or any item the shop does not keep in the
+  /// catalogue. Nothing is checked against stock and nothing is deducted.
+  Future<void> _addServiceLine() async {
+    final presets = <String, double>{
+      'Eye test / refraction': 300,
+      'Spectacle fitting & adjustment': 200,
+      'Repair (screw / nose pad / temple)': 150,
+      'Lens edging & fitting': 250,
+      'Frame replacement': 0,
+      'Home delivery': 100,
+      'Other work / item (type below)': 0,
+    };
+    final name = TextEditingController();
+    final rate = TextEditingController();
+    final gst = TextEditingController(text: '0');
+    final qty = TextEditingController(text: '1');
+    String preset = 'Eye test / refraction';
+    rate.text = presets[preset]!.toStringAsFixed(0);
+
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AinakColors.surface,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+            left: 18, right: 18, top: 16, bottom: 18 + MediaQuery.of(ctx).viewInsets.bottom),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Bill without stock',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              const Text(
+                'Eye test, repair, fitting, delivery or any item not in the catalogue. '
+                'Stock is not checked and not reduced.',
+                style: TextStyle(fontSize: 11, color: AinakColors.muted, height: 1.4),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: preset,
+                dropdownColor: AinakColors.surfaceAlt,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'What is it?'),
+                items: presets.keys
+                    .map((k) => DropdownMenuItem(
+                        value: k,
+                        child: Text(k,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12.5))))
+                    .toList(),
+                onChanged: (v) {
+                  if (v == null) return;
+                  preset = v;
+                  rate.text = presets[v]!.toStringAsFixed(0);
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Item description on the bill (optional)',
+                  hintText: 'e.g. Zeiss 1.67 progressive pair — repair of left temple',
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: qty,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Qty'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: rate,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    autofocus: true,
+                    decoration: const InputDecoration(labelText: 'Rate ₹'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 70,
+                  child: TextField(
+                    controller: gst,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'GST %'),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add to bill'),
+              ),
+            ]),
+      ),
+    );
+    final text = name.text.trim();
+    final r = double.tryParse(rate.text) ?? 0;
+    final q = int.tryParse(qty.text) ?? 1;
+    final g = double.tryParse(gst.text) ?? 0;
+    name.dispose();
+    rate.dispose();
+    gst.dispose();
+    qty.dispose();
+    if (ok != true || !mounted) return;
+    final label = text.isEmpty ? preset : text;
+    setState(() {
+      _cart.add(CartLine.custom(
+        name: label,
+        qty: q <= 0 ? 1 : q,
+        rate: r < 0 ? 0 : r,
+        gstPct: g,
+        isService: preset != 'Other work / item (type below)',
+      ));
+    });
+  }
 
   Future<void> _openEyeTest() async {
     final res = await showModalBottomSheet<EyeTest>(

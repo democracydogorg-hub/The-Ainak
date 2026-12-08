@@ -225,12 +225,23 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
   Widget _kv(String k, String v, {bool strong = false, bool warn = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2.5),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(k, style: const TextStyle(fontSize: 12, color: AinakColors.muted)),
-          Text(v,
-              style: TextStyle(
-                  fontSize: strong ? 15 : 12.5,
-                  fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
-                  color: warn ? AinakColors.red : AinakColors.text)),
+          Flexible(
+            child: Text(k,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AinakColors.muted)),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(v,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontSize: strong ? 15 : 12.5,
+                    fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+                    color: warn ? AinakColors.red : AinakColors.text)),
+          ),
         ]),
       );
 }

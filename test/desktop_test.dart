@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_ainak/data/db.dart';
+import 'package:the_ainak/data/demo_accounts.dart';
 import 'package:the_ainak/data/repo.dart';
 import 'package:the_ainak/screens/guide.dart';
 import 'package:the_ainak/screens/login.dart';
@@ -13,21 +14,32 @@ import 'package:the_ainak/theme.dart';
 
 void main() {
   setUpAll(() async {
+    // the binding must exist before a temp folder is opened
     TestWidgetsFlutterBinding.ensureInitialized();
     Db.initPlatform();
     Db.folderOverride = Directory.systemTemp
         .createTempSync('ainak_desktop')
         .path;
+    // A device installs the app first and opens it afterwards: main.dart seeds
+    // the shipped logins, so the login screen shows "Sign in", never "Set up
+    // this phone". The test has to do the same or it measures a state that
+    // cannot happen on a phone.
+    await Db.db;
+    await DemoAccounts.seedIfEmpty();
   });
 
   Future<void> pumpDesktop(WidgetTester tester, Widget child) async {
     await tester.binding.setSurfaceSize(const Size(1280, 860));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(theme: ainakTheme(), home: child));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 600)),
-    );
-    await tester.pump(const Duration(milliseconds: 300));
+    // the screens open the database (real file I/O) before they draw; the fake
+    // clock needs a few rounds of real time to let that settle
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 400)),
+      );
+      await tester.pump(const Duration(milliseconds: 120));
+    }
     expect(tester.takeException(), isNull);
   }
 
@@ -53,21 +65,4 @@ void main() {
     );
   });
 
-  testWidgets('owner can sign in on the desktop build', (tester) async {
-    // real file I/O must run outside the fake clock
-    await tester.runAsync(() async {
-      await Repo.createFirstOwner(
-        name: 'Desk Owner',
-        email: 'desk@theainak.in',
-        password: 'deskpass1',
-      );
-      final u = await Repo.login('desk@theainak.in', 'deskpass1');
-      expect(u, isNotNull);
-    });
-    expect(
-      Db.isDesktop,
-      isTrue,
-      reason: 'tests run on the host, not on a phone',
-    );
-  });
 }

@@ -98,6 +98,7 @@ class _TransferScreenState extends State<TransferScreen> {
                 children: [
                   DropdownButtonFormField<int>(
                     initialValue: _from,
+                    isExpanded: true,
                     dropdownColor: AinakColors.surfaceAlt,
                     decoration: const InputDecoration(labelText: 'From shop'),
                     items: _shops
@@ -119,6 +120,7 @@ class _TransferScreenState extends State<TransferScreen> {
                   const SizedBox(height: 10),
                   DropdownButtonFormField<int>(
                     initialValue: _to,
+                    isExpanded: true,
                     dropdownColor: AinakColors.surfaceAlt,
                     decoration: const InputDecoration(labelText: 'To shop'),
                     items: _toShops
@@ -140,6 +142,7 @@ class _TransferScreenState extends State<TransferScreen> {
                   const SizedBox(height: 10),
                   DropdownButtonFormField<Product>(
                     initialValue: _product,
+                    isExpanded: true,
                     dropdownColor: AinakColors.surfaceAlt,
                     decoration: const InputDecoration(labelText: 'Product'),
                     items: _products

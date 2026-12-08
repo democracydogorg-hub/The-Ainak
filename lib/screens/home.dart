@@ -6,6 +6,7 @@ import '../data/repo.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
 import 'billing.dart';
+import 'branch.dart';
 import 'customers.dart';
 import 'dashboard.dart';
 import 'eye_test.dart';
@@ -18,7 +19,70 @@ import 'reports.dart';
 import 'sales.dart';
 import 'settings.dart';
 import 'stock.dart';
+import 'suppliers.dart';
 import 'transfer.dart';
+
+/// Every shop, one tap away — for the owner, Head Office and the accountant.
+class BranchesScreen extends StatefulWidget {
+  const BranchesScreen({super.key});
+  @override
+  State<BranchesScreen> createState() => _BranchesScreenState();
+}
+
+class _BranchesScreenState extends State<BranchesScreen> {
+  List<Shop> _shops = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Repo.myShops().then((s) {
+      if (mounted) {
+        setState(() {
+          _shops = s;
+          _loading = false;
+        });
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Branches')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              itemCount: _shops.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (_, i) {
+                final s = _shops[i];
+                return Card(
+                  child: ListTile(
+                    leading: Icon(
+                      s.isHq ? Icons.warehouse_outlined : Icons.storefront_outlined,
+                      color: s.isHq ? AinakColors.cyan : AinakColors.brand,
+                    ),
+                    title: Text(s.shortName,
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      '${s.code} · ${s.location}'
+                      '${s.managerName.isEmpty ? '' : ' · ${s.managerName}'}',
+                      style: const TextStyle(fontSize: 11, color: AinakColors.muted),
+                    ),
+                    trailing: const Icon(Icons.chevron_right,
+                        color: AinakColors.muted),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => BranchScreen(shop: s))),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -69,7 +133,13 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 AinakLogo(height: 20, wordmark: false),
                 const SizedBox(width: 7),
-                const Text('The Ainak'),
+                const Flexible(
+                  child: Text(
+                    'The Ainak',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -81,11 +151,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    Session.role.toUpperCase(),
+                    // "ACCOUNTANT" is too wide for a 360 px app bar
+                    Session.role == 'accountant'
+                        ? 'ACCOUNTS'
+                        : Session.role.toUpperCase(),
+                    maxLines: 1,
                     style: const TextStyle(
                       fontSize: 9.5,
                       color: AinakColors.brand,
-                      letterSpacing: 0.8,
+                      letterSpacing: 0.6,
                     ),
                   ),
                 ),
@@ -93,6 +167,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             Text(
               _shopLabel(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 12,
                 color: AinakColors.muted,
@@ -234,6 +310,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               for (final e in <List<Object>>[
+                if (Session.canSeeAllShopsAllowed())
+                  [
+                    Icons.storefront_outlined,
+                    'Branches — open any shop',
+                    const BranchesScreen()
+                  ],
                 [Icons.people_outline, 'Customers', const CustomersScreen()],
                 [
                   Icons.remove_red_eye_outlined,
@@ -245,16 +327,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   'Products / catalogue',
                   const ProductsScreen(),
                 ],
-                [
-                  Icons.local_shipping_outlined,
-                  'Purchase from supplier (HO)',
-                  const PurchaseScreen(),
-                ],
-                [
-                  Icons.swap_horiz,
-                  'Transfer stock HO → branch',
-                  const TransferScreen(),
-                ],
+                if (Session.canManageSuppliers())
+                  [
+                    Icons.local_shipping_outlined,
+                    'Suppliers (add / edit / delete)',
+                    const SuppliersScreen()
+                  ],
+                if (Session.canPurchase())
+                  [
+                    Icons.shopping_cart_outlined,
+                    'Purchase from supplier',
+                    const PurchaseScreen(),
+                  ],
+                if (Session.canTransfer())
+                  [
+                    Icons.swap_horiz,
+                    'Transfer stock HO → branch',
+                    const TransferScreen(),
+                  ],
                 [
                   Icons.payments_outlined,
                   'Payments & receivables',

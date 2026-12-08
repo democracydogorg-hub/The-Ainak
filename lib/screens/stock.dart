@@ -85,7 +85,8 @@ class _StockScreenState extends State<StockScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              ChoiceChip(
+              Flexible(
+                child: ChoiceChip(
                 label: const Text(
                   'This shop',
                   style: TextStyle(fontSize: 11.5),
@@ -101,9 +102,11 @@ class _StockScreenState extends State<StockScreen> {
                   color: _all ? AinakColors.line : AinakColors.brand,
                 ),
               ),
+              ),
               if (_canSeeAll) const SizedBox(width: 8),
               if (_canSeeAll)
-                ChoiceChip(
+                Flexible(
+                  child: ChoiceChip(
                   label: const Text(
                     'All shops',
                     style: TextStyle(fontSize: 11.5),
@@ -118,6 +121,7 @@ class _StockScreenState extends State<StockScreen> {
                   side: BorderSide(
                     color: _all ? AinakColors.brand : AinakColors.line,
                   ),
+                ),
                 ),
               const Spacer(),
               IconButton(

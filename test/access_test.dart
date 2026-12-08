@@ -47,10 +47,14 @@ void main() {
           contains(code),
           reason: 'a $code login must be able to open $code',
         );
+        // HO staff work across the chain (they run the godown for every
+        // branch); a branch login is locked to its own shop.
         expect(
           (await Repo.myShops()).length,
-          1,
-          reason: 'a $code login must see only its own shop (${name})',
+          code == 'HO' ? 6 : 1,
+          reason: code == 'HO'
+              ? 'the Head Office login must be able to open every shop'
+              : 'a $code login must see only its own shop (${name})',
         );
       } else {
         expect(

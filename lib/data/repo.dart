@@ -46,6 +46,8 @@ class Repo {
   /// other login see their own shop only.
   static Future<bool> canSeeAllShops() async {
     if (Session.isOwner || Session.isAccountant) return true;
+    // Head Office staff run the godown for the whole chain.
+    if (Session.isHoStaff) return true;
     if (Session.shopId == null) return false; // a login with no home shop
     return Session.isHqShop;
   }
@@ -196,7 +198,8 @@ class Repo {
   /// Head Office, which let a billing login see all branches' stock).
   static Future<List<Shop>> myShops() async {
     final all = await shops();
-    if (Session.isOwner || Session.isAccountant) return all;
+    // owner, accountant and Head Office staff all work across the chain
+    if (Session.isOwner || Session.isAccountant || Session.isHoStaff) return all;
     if (Session.shopId == null) return all; // legacy login with no home shop
     final own = all.where((s) => s.id == Session.shopId).toList();
     return own.isEmpty ? all : own;
@@ -288,6 +291,63 @@ class Repo {
         [shopId]);
   }
 
+  /// What ONE shop holds — used by the owner / HO when they tap a branch on
+  /// the dashboard. The balance check is the same one the stock tab uses, so a
+  /// branch login cannot ask for another shop's shelf.
+  static Future<List<Map<String, dynamic>>> stockAt(int shopId) async {
+    if (!await canSeeAllShops() && shopId != Session.activeShopId) {
+      throw Exception('This login can only see its own shop');
+    }
+    return stockFor(shopId);
+  }
+
+  /// A per-shop summary: bills, takings, dues, units and stock value for the
+  /// day, the month and all time — the numbers behind the branch tile.
+  static Future<Map<String, dynamic>> shopSnapshot(int shopId) async {
+    if (!await canSeeAllShops() && shopId != Session.activeShopId) {
+      throw Exception('This login can only see its own shop');
+    }
+    final d = await Db.db;
+    final date = Db.today();
+    final monthStart = '${date.substring(0, 7)}-01';
+    final today = (await d.rawQuery('''SELECT COUNT(*) n, COALESCE(SUM(total),0) total,
+                                              COALESCE(SUM(paid),0) paid
+                                       FROM sales WHERE shop_id=? AND sale_date=?''',
+        [shopId, date])).first;
+    final month = (await d.rawQuery('''SELECT COUNT(*) n, COALESCE(SUM(total),0) total,
+                                             COALESCE(SUM(paid),0) paid
+                                      FROM sales WHERE shop_id=? AND sale_date>=?''',
+        [shopId, monthStart])).first;
+    final all = (await d.rawQuery('''SELECT COUNT(*) n, COALESCE(SUM(total),0) total,
+                                            COALESCE(SUM(balance),0) due
+                                     FROM sales WHERE shop_id=?''', [shopId])).first;
+    final stock = (await d.rawQuery('''SELECT COALESCE(SUM(st.qty),0) units,
+                                              COALESCE(SUM(st.qty*p.cost_price),0) value,
+                                              COALESCE(SUM(CASE WHEN st.qty<=p.low_stock THEN 1 ELSE 0 END),0) low
+                                       FROM stock st JOIN products p ON p.id=st.product_id
+                                       WHERE st.shop_id=?''', [shopId])).first;
+    final cust = (await d.rawQuery(
+            'SELECT COUNT(*) c FROM customers WHERE shop_id=?', [shopId]))
+        .first['c'];
+    final pending = (await d.rawQuery(
+            "SELECT COUNT(*) c FROM sales WHERE shop_id=? AND status='saved'", [shopId]))
+        .first['c'];
+    return {
+      'today': today, 'month': month, 'all': all, 'stock': stock,
+      'customers': cust, 'pending': pending, 'date': date,
+    };
+  }
+
+  /// The latest bills of one shop (for the owner's branch view).
+  static Future<List<Map<String, dynamic>>> shopSales(int shopId, {int limit = 40}) async {
+    if (!await canSeeAllShops() && shopId != Session.activeShopId) {
+      throw Exception('This login can only see its own shop');
+    }
+    final d = await Db.db;
+    return d.rawQuery('''SELECT s.*, sh.name shop_name FROM sales s JOIN shops sh ON sh.id=s.shop_id
+                         WHERE s.shop_id=? ORDER BY s.id DESC LIMIT ?''', [shopId, limit]);
+  }
+
   /// Stock across shops. A branch login only ever gets its own numbers; the
   /// owner/accountant pass [allShops] to see the whole business.
   static Future<List<Map<String, dynamic>>> stockAll({bool allShops = false}) async {
@@ -329,9 +389,13 @@ class Repo {
     double? gstRateOverride,
     EyeTest? eyeTest,
   }) async {
-    if (!Session.canSell()) {
+    final onlyServices = lines.isNotEmpty && lines.every((l) => !l.hasStock);
+    if (onlyServices) {
+      // eye test / repair / fitting: billable at any counter, HO included
+      if (!Session.canSellService()) throw Exception('This login cannot create bills');
+    } else if (!Session.canSell()) {
       throw Exception(Session.isHqShop
-          ? 'Head Office does not sell — transfer stock to a branch and bill there'
+          ? 'Head Office does not sell goods — transfer stock to a branch and bill there'
           : 'This login cannot create bills');
     }
     if (lines.isEmpty) throw Exception('Add at least one item');
@@ -351,10 +415,14 @@ class Repo {
     final shop = await Repo.shop(shopId);
     if (shop == null) throw Exception('Shop not found');
 
+    // Only catalogue goods draw down stock. Service lines (eye test, repair,
+    // fitting) and custom items exist on the bill alone, so a branch can bill
+    // work it has no stock for.
     for (final l in lines) {
+      if (!l.hasStock) continue;
       final avail = await Db.stockOf(shopId, l.product.id);
       if (avail < l.qty) {
-        throw Exception('Only $avail left of ${l.product.name}');
+        throw Exception('Only $avail left of ${l.name}');
       }
     }
     final subtotal = lines.fold<double>(0, (a, l) => a + l.base);
@@ -408,12 +476,16 @@ class Repo {
       }
       for (final l in lines) {
         await tx.insert('sale_items', {
-          'sale_id': saleId, 'product_id': l.product.id, 'name': l.product.name,
+          'sale_id': saleId,
+          'product_id': l.hasStock ? l.product.id : null,
+          'name': l.name,
           'sku': l.product.sku, 'qty': l.qty, 'rate': l.rate, 'gst_pct': l.gstPct,
           'line_total': l.total, 'cost_at_sale': l.product.costPrice,
         });
-        await tx.rawUpdate('UPDATE stock SET qty=qty-? WHERE shop_id=? AND product_id=?',
-            [l.qty, shopId, l.product.id]);
+        if (l.hasStock) {
+          await tx.rawUpdate('UPDATE stock SET qty=qty-? WHERE shop_id=? AND product_id=?',
+              [l.qty, shopId, l.product.id]);
+        }
       }
       if (paid > 0) {
         await tx.insert('payments', {
@@ -559,6 +631,83 @@ class Repo {
     });
   }
 
+  // ============================================================ suppliers
+  /// The supplier master. Owner and Head Office may add, correct and remove;
+  /// everyone else can read the names (the purchase screen needs them).
+  static Future<List<Supplier>> suppliers({bool onlyActive = true}) async {
+    final d = await Db.db;
+    final rows = await d.query('suppliers',
+        where: onlyActive ? 'active=1' : null, orderBy: 'name COLLATE NOCASE');
+    return rows.map(Supplier.new).toList();
+  }
+
+  static Future<int> addSupplier({
+    required String name,
+    String contactPerson = '',
+    String phone = '',
+    String email = '',
+    String gstin = '',
+    String address = '',
+    String notes = '',
+  }) async {
+    if (!Session.canManageSuppliers()) {
+      throw Exception('Only the owner and Head Office can add suppliers');
+    }
+    final clean = name.trim();
+    if (clean.isEmpty) throw Exception('Supplier name is required');
+    final d = await Db.db;
+    final dup = await d.query('suppliers',
+        columns: ['id'],
+        where: 'LOWER(name)=LOWER(?) AND active=1',
+        whereArgs: [clean]);
+    if (dup.isNotEmpty) throw Exception('A supplier called "$clean" already exists');
+    return d.insert('suppliers', {
+      'name': clean,
+      'contact_person': contactPerson.trim(),
+      'phone': phone.trim(),
+      'email': email.trim(),
+      'gstin': gstin.trim().toUpperCase(),
+      'address': address.trim(),
+      'notes': notes.trim(),
+      'active': 1,
+      'created_at': Db.today(),
+    });
+  }
+
+  static Future<void> updateSupplier(int id, Map<String, dynamic> m) async {
+    if (!Session.canManageSuppliers()) {
+      throw Exception('Only the owner and Head Office can edit suppliers');
+    }
+    final d = await Db.db;
+    await d.update('suppliers', m, where: 'id=?', whereArgs: [id]);
+  }
+
+  /// How many purchase invoices name this supplier.
+  static Future<int> supplierPurchaseCount(String name) async {
+    final d = await Db.db;
+    return (await d.rawQuery(
+            'SELECT COUNT(*) c FROM purchases WHERE LOWER(supplier)=LOWER(?)', [name.trim()]))
+        .first['c'] as int;
+  }
+
+  /// Deletes a supplier that was never used. A supplier with purchase history
+  /// is only deactivated, so old purchase records keep naming it.
+  /// Returns true when the row was really deleted.
+  static Future<bool> deleteSupplier(int id) async {
+    if (!Session.canManageSuppliers()) {
+      throw Exception('Only the owner and Head Office can delete suppliers');
+    }
+    final d = await Db.db;
+    final row = (await d.query('suppliers', where: 'id=?', whereArgs: [id])).first;
+    final used = await supplierPurchaseCount(row['name'] as String);
+    if (used > 0) {
+      await d.update('suppliers', {'active': 0}, where: 'id=?', whereArgs: [id]);
+      return false;
+    }
+    await d.delete('suppliers', where: 'id=?', whereArgs: [id]);
+    return true;
+  }
+
   // ============================================================ purchases
   /// HO only. Branches receive stock through transfers.
   static Future<int> createPurchase({
@@ -569,22 +718,28 @@ class Repo {
     double? amountPaid,
   }) async {
     if (!Session.canPurchase()) {
-      throw Exception('Only the Head Office purchases stock — branches get it by transfer');
+      throw Exception('Only the Head Office and the owner purchase stock');
+    }
+    final pinned = await pinnedShop();
+    if (pinned != null && shopId != pinned) {
+      throw Exception('This login can only receive stock in its own shop');
     }
     final shop = await Repo.shop(shopId);
-    if (shop == null || !shop.isHq) throw Exception('Purchases are made by the Head Office');
+    if (shop == null) throw Exception('Shop not found');
+    if (lines.isEmpty) throw Exception('Add at least one item');
+    if (supplier.trim().isEmpty) throw Exception('Choose the supplier');
     final d = await Db.db;
     final total = lines.fold<double>(0, (a, l) => a + l.total);
     final paid = amountPaid ?? total;
     late int id;
     await d.transaction((tx) async {
       id = await tx.insert('purchases', {
-        'shop_id': shopId, 'supplier': supplier, 'bill_no': billNo,
+        'shop_id': shopId, 'supplier': supplier.trim(), 'bill_no': billNo,
         'bill_date': Db.today(), 'total': total, 'paid': paid, 'created_by': Session.email,
       });
       for (final l in lines) {
         await tx.insert('purchase_items', {
-          'purchase_id': id, 'product_id': l.product.id, 'name': l.product.name,
+          'purchase_id': id, 'product_id': l.product.id, 'name': l.name,
           'qty': l.qty, 'rate': l.rate, 'gst_pct': l.gstPct, 'line_total': l.total,
         });
         await tx.rawInsert(
@@ -598,15 +753,14 @@ class Repo {
 
   static Future<List<Map<String, dynamic>>> purchases({int? shopId}) async {
     final d = await Db.db;
-    // Buying is a Head Office job: branch logins see nothing here.
-    if (!(Session.isOwner || Session.isAccountant || Session.isHqShop)) {
-      return <Map<String, dynamic>>[];
-    }
+    // A branch login only ever sees what was received *at its own shop*.
+    final pinned = await pinnedShop();
+    final narrow = pinned ?? shopId;
     return d.rawQuery('''SELECT p.*, sh.name shop_name FROM purchases p
                          JOIN shops sh ON sh.id=p.shop_id
-                         ${shopId == null ? '' : 'WHERE p.shop_id=?'}
+                         ${narrow == null ? '' : 'WHERE p.shop_id=?'}
                          ORDER BY p.id DESC LIMIT 200''',
-        shopId == null ? const <Object?>[] : <Object?>[shopId]);
+        narrow == null ? const <Object?>[] : <Object?>[narrow]);
   }
 
   // ============================================================ transfers

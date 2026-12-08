@@ -68,7 +68,7 @@ class Db {
     await _ensureDir();
     final d = await openDatabase(
       dbPath,
-      version: 3,
+      version: 4,
       onCreate: (db, v) async {
         await db.execute('PRAGMA foreign_keys = ON');
         for (final stmt in _schema) {
@@ -84,6 +84,11 @@ class Db {
             "ALTER TABLE sales ADD COLUMN gst_mode TEXT DEFAULT 'gst'",
           );
           await db.execute('ALTER TABLE sales ADD COLUMN rx_id INTEGER');
+        }
+        if (from < 4) {
+          // v3 -> v4: a supplier master (add / edit / delete) that purchases
+          // point at, and service lines that carry no stock.
+          await db.execute(_schemaSuppliers);
         }
         if (from < 3) {
           // v2 -> v3: "delivered balance collected" on saved (advance) bills
@@ -128,7 +133,22 @@ class Db {
         created_by TEXT DEFAULT '',
         created_at TEXT DEFAULT '')''';
 
+  /// Supplier master — added in v4 so the HO can add, correct and remove
+  /// suppliers instead of typing a free-text name on every purchase.
+  static const String _schemaSuppliers = '''CREATE TABLE IF NOT EXISTS suppliers(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        contact_person TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        email TEXT DEFAULT '',
+        gstin TEXT DEFAULT '',
+        address TEXT DEFAULT '',
+        notes TEXT DEFAULT '',
+        active INTEGER DEFAULT 1,
+        created_at TEXT DEFAULT '')''';
+
   static const List<String> _schema = [
+    _schemaSuppliers,
     '''CREATE TABLE shops(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,

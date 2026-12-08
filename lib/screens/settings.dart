@@ -787,8 +787,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           sub: 'Sends the .db file to Drive, WhatsApp or Files',
         ),
         _tile(Icons.restore, 'Restore from a backup file', _restore),
-        const Spacer(),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         if (Session.canAddBranch())
           _tile(Icons.add_business_outlined, 'Open a new branch', _addBranch),
         if (Session.isOwner)
@@ -806,6 +805,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             'Reset a staff password',
             _resetPassword,
             sub: 'When someone forgets it, or leaves the shop',
+          ),
+        if (Session.isOwner && _demo)
+          _tile(
+            Icons.visibility_off_outlined,
+            'Hide the login help on the sign-in screen',
+            _hideLogins,
+            sub: 'Removes the small "Your own login" note',
           ),
         if (_users.isNotEmpty) ...[
           const SizedBox(height: 14),

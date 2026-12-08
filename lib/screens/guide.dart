@@ -171,12 +171,14 @@ class _Intro extends StatelessWidget {
               color: AinakColors.brand,
             ),
             const SizedBox(width: 8),
-            Text(
-              'How the shop runs on this app',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: AinakColors.text,
+            const Expanded(
+              child: Text(
+                'How the shop runs on this app',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AinakColors.text,
+                ),
               ),
             ),
           ],
