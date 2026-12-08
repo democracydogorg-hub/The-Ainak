@@ -6,6 +6,81 @@ Billing ₹0 rehti hai, par Oracle aapki machine ko "idle" bolkar band nahi kar 
 
 ---
 
+# Part 0 · Already have a console account? Check these 6 things first (5 minutes)
+
+Do **not** create anything yet. In the console, top-right corner → open **Cloud Shell** (`>_` icon)
+and paste this one block — it tells you everything:
+
+```bash
+export OCI_TENANCY=$(oci iam compartment list --all --query 'data[0]."compartment-id"' --raw-output)
+echo "== home region =="
+oci iam region-subscription list --query 'data[?status==`READY`].{region:region_name,home:"is-home-region"}' --output table
+echo "== A1 limit vs used (per availability domain) =="
+AD=$(oci iam availability-domains list --compartment-id "$OCI_TENANCY" --query 'data[0].name' --raw-output)
+oci limits resource-availability get --compartment-id "$OCI_TENANCY" --service-name compute \
+  --limit-name standard-a1-core-count --availability-domain "$AD" --output table
+echo "== existing instances =="
+oci compute instance list --compartment-id "$OCI_TENANCY" \
+  --query 'data[].{name:"display-name",ad:"availability-domain",shape:shape,state:"lifecycle-state"}' --output table
+echo "== boot volumes (free pool is 200 GB) =="
+oci bv boot-volume list --compartment-id "$OCI_TENANCY" --query 'sum(data[].\"size-in-gbs\")' --raw-output
+```
+
+| # | Check | Where / command | Then |
+|---|---|---|---|
+| 1 | **Plan type** — Free Tier or Pay As You Go? | ☰ → Billing & Cost Management → **Billing Overview** (top shows *Plan type*) | PAYG → skip the upgrade step, you're already safe from idle reclamation. Free → Part 5 step 1 |
+| 2 | **Home region** | ☰ → Governance & Administration → **Tenancy Details** → *Home Region* | Mumbai/Hyderabad → perfect. Anything else → see "wrong region" below |
+| 3 | **Existing instances** | ☰ → Compute → **Instances** | If one is already doing another job, **do not** install on it. Create a new one (2 OCPU total is the free pool) |
+| 4 | **A1 limit / used** | the Cloud Shell block above | `available` > 0 → you can create now. `available` 0 with 0 used → capacity shortage, use the retry loop |
+| 5 | **Storage used** | ☰ → Storage → **Block Volumes → Boot Volumes** | Free pool is **200 GB total**. Already 150 GB used → new instance must use 50 GB or less |
+| 6 | **Old 4 OCPU / 24 GB instance** | Instances → the shape column | **Resize to 2 OCPU / 12 GB now** (Actions → Edit → Shape), otherwise it is stopped then deleted |
+
+### Then jump straight to Part 3
+If checks 3–5 say you have a free, unused slot: create the instance exactly as **Part 2** says
+(Ubuntu 24.04, A1.Flex 2 OCPU / 12 GB), then **Part 3 → install → Part 4 tunnel → Part 5 upgrade**.
+
+### If your existing instance is **Oracle Linux**, not Ubuntu
+Do not force the Ubuntu installer. Two clean options:
+
+**Option 1 — just use Docker** (works on Oracle Linux 8/9, any CPU):
+```bash
+sudo dnf install -y docker git
+sudo systemctl enable --now docker
+sudo git clone --depth 1 https://github.com/democracydogorg-hub/The-Ainak.git /opt/ainak
+cd /opt/ainak/server
+sudo docker compose up -d          # data persists in the ainak_data volume
+curl http://127.0.0.1:8000/health
+```
+Then install cloudflared with the **rpm** repo (Cloudflare's dashboard gives the exact
+`dnf` commands) and point it at `http://127.0.0.1:8000`.
+
+**Option 2 — rebuild the machine with Ubuntu 24.04.** Keep the old boot volume if it has data;
+attach nothing, just create the new instance from the Ubuntu image and follow Part 3. Cleanest,
+and the installer then handles everything.
+
+### If your home region is not in India
+You cannot change it. Two choices:
+
+| Situation | What to do |
+|---|---|
+| Region is Singapore / Frankfurt / Ashburn etc., already has a free A1 | **Still use it.** Billing API calls are tiny; ~150–250 ms per call is fine for a bill (each bill is one request). Everything works, just a bit slower |
+| Region is outside India **and** you have no instance yet | Create a **new Oracle tenancy** (new email + same or another card) with **Home Region = Mumbai**, and keep the old account for whatever it already does |
+| You want lowest latency and refuse two accounts | Shop-PC route (`ZERO-COST-GO-LIVE.md`, Route A) is faster than any cloud from Varanasi |
+
+### If the account is **not Oracle** but AWS / Google / Azure
+
+| Console you have | Verdict |
+|---|---|
+| **Google Cloud** | Best alternative: **e2-micro, always free** in `us-west1`, `us-central1`, `us-east1`, 30 GB disk. Not time-limited. ~250 ms from India — acceptable |
+| **AWS** | Free tier is **12 months only**, then ₹700–1,500/month. Fine for a test, not for running a shop |
+| **Azure** | ₹/$200 credit for 30 days + 12 months of B1s, then billed. Same problem as AWS |
+| **DigitalOcean / Linode / Hostinger VPS trial** | ₹0 only during the trial; ~₹400–800/month after. Honest choice if you want zero babysitting |
+
+**Rule of thumb:** an existing Oracle free account is the best case — it is free forever and you
+already passed the signup. Only the 6 checks above stand between you and a live server.
+
+---
+
 ## The 3 facts that decide how you click (checked December 2026)
 
 | Fact | What it means for you |
