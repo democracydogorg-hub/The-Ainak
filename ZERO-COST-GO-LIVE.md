@@ -57,9 +57,12 @@ Route A on a Windows PC: either
 On the machine (Ubuntu / WSL), with internet:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/democracydogorg-hub/The-Ainak/main/install-server.sh \
-  | sudo bash
+sudo apt install -y git
+sudo git clone --depth 1 https://github.com/democracydogorg-hub/The-Ainak.git /opt/ainak
+sudo bash /opt/ainak/install-server.sh
 ```
+
+*(one-line alternative: `curl -fsSL https://cdn.jsdelivr.net/gh/democracydogorg-hub/The-Ainak@main/install-server.sh | sudo bash`)*
 
 It installs Python, the app in `/opt/ainak`, a service that starts on boot and restarts on crash,
 cloudflared, a firewall, and a **nightly backup at 22:00** in `/var/lib/ainak/backups`.

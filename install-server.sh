@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The Ainak — one-command server install (Ubuntu 22.04 / 24.04, free tier OK).
 #
-#   curl -fsSL https://raw.githubusercontent.com/democracydogorg-hub/The-Ainak/main/install-server.sh | sudo bash
+#   sudo apt install -y git
+#   sudo git clone --depth 1 https://github.com/democracydogorg-hub/The-Ainak.git /opt/ainak
+#   sudo bash /opt/ainak/install-server.sh
 #
 # What it does, in order, and it stops at the first failure:
 #   1. installs docker (if missing) and ufw firewall
