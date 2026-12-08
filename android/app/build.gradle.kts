@@ -53,6 +53,15 @@ android {
         }
     }
 
+    lint {
+        // AGP 9's release lint crashes while parsing third-party plugin sources
+        // (CommentDetector / JavaDocParser NoSuchMethodError in image_picker).
+        // It is a lint bug, not a code problem: the app is checked by
+        // `flutter analyze` and the 41 tests in test/ instead.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     androidResources {
         // keep every resource (some ROM installers dislike aggressive stripping)
         ignoreAssetsPattern = null
