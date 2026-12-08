@@ -17,21 +17,23 @@ import 'db.dart';
 import 'models.dart';
 
 class DemoAccounts {
-  /// One password for the whole set, so the counter cannot mix them up on day
-  /// one. 6+ characters, as the login rules require.
-  static const String password = 'Ainak@2026';
-
-  /// name, login id, role, shop code (null = works across all shops)
-  static const List<(String, String, String, String?)> accounts = [
-    ('Abhishek Srivastava', 'owner@theainak.in', 'owner', null),
-    ('Head Office Manager', 'ho@theainak.in', 'manager', 'HO'),
-    ('Accounts (read-only)', 'accounts@theainak.in', 'accountant', null),
-    ('Naryanpur Dafi', 'nar@theainak.in', 'manager', 'NAR'),
-    ('Ashokpuram Dafi', 'ash@theainak.in', 'manager', 'ASH'),
-    ('Chhitupur Bhagwanpur', 'chh@theainak.in', 'manager', 'CHH'),
-    ('Jamalpur', 'jam@theainak.in', 'manager', 'JAM'),
-    ('Sigra', 'sig@theainak.in', 'manager', 'SIG'),
+  /// Every person has their OWN password, so one counter's password never opens
+  /// another counter's books. 6+ characters, as the login rules require.
+  /// The list is printed in AINAK-LOGINS.md.
+  static const List<(String, String, String, String?, String)> accounts = [
+    ('Abhishek Srivastava', 'owner@theainak.in', 'owner', null, 'Owner@Ainak26'),
+    ('Head Office Manager', 'ho@theainak.in', 'manager', 'HO', 'Ho@Ainak26'),
+    ('Accounts (read-only)', 'accounts@theainak.in', 'accountant', null, 'Acc@Ainak26'),
+    ('Naryanpur Dafi', 'nar@theainak.in', 'manager', 'NAR', 'Nar@Ainak26'),
+    ('Ashokpuram Dafi', 'ash@theainak.in', 'manager', 'ASH', 'Ash@Ainak26'),
+    ('Chhitupur Bhagwanpur', 'chh@theainak.in', 'manager', 'CHH', 'Chh@Ainak26'),
+    ('Jamalpur', 'jam@theainak.in', 'manager', 'JAM', 'Jam@Ainak26'),
+    ('Sigra', 'sig@theainak.in', 'manager', 'SIG', 'Sig@Ainak26'),
   ];
+
+  /// Kept for the screens that show a single hint; each account really has its
+  /// own password (see [accounts]).
+  static const String password = 'Owner@Ainak26';
 
   /// True when this device is still running the shipped login set — the login
   /// screen then shows the list. The owner deletes the `demo_logins` setting
@@ -53,7 +55,7 @@ class DemoAccounts {
       for (final s in shops) (s['code'] ?? '') as String: s['id'] as int,
     };
 
-    for (final (name, email, role, code) in accounts) {
+    for (final (name, email, role, code, pass) in accounts) {
       final salt = Auth2.newSalt();
       await d.insert('users', {
         'name': name,
@@ -61,7 +63,7 @@ class DemoAccounts {
         'role': role,
         'shop_id': code == null ? null : byCode[code],
         'salt': salt,
-        'pass_hash': Auth2.hash(salt, password),
+        'pass_hash': Auth2.hash(salt, pass),
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
     await Db.setSetting('onboarded', '1');

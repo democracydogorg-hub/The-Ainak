@@ -172,12 +172,12 @@ class _LoginScreenState extends State<LoginScreen> {
             style: style,
           ),
           const SizedBox(height: 8),
-          for (final (name, email, role, code) in DemoAccounts.accounts)
+          for (final (name, email, role, code, pass) in DemoAccounts.accounts)
             InkWell(
               borderRadius: BorderRadius.circular(8),
               onTap: () => setState(() {
                 _email.text = email;
-                _pass.text = DemoAccounts.password;
+                _pass.text = pass;
                 _err = null;
               }),
               child: Padding(

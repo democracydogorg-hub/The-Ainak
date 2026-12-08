@@ -16,6 +16,11 @@ import 'package:the_ainak/data/demo_accounts.dart';
 import 'package:the_ainak/data/models.dart';
 import 'package:the_ainak/data/repo.dart';
 
+/// the per-person passwords the build ships with, by login id
+final Map<String, String> pw = {
+  for (final a in DemoAccounts.accounts) a.$2: a.$5,
+};
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -32,8 +37,8 @@ void main() {
   test('the shipped logins exist and sign in', () async {
     expect(await Repo.hasUsers(), isTrue);
     expect(await DemoAccounts.isDemoDevice(), isTrue);
-    for (final (name, email, role, code) in DemoAccounts.accounts) {
-      final u = await Repo.login(email, DemoAccounts.password);
+    for (final (name, email, role, code, pass) in DemoAccounts.accounts) {
+      final u = await Repo.login(email, pass);
       expect(u, isNotNull, reason: '$email should sign in');
       expect(Session.role, role, reason: '$email has role $role');
       if (code != null) {
@@ -64,7 +69,7 @@ void main() {
     'owner: catalogue, HO purchase, transfers to branches, bills at a branch',
     () async {
       await DemoAccounts.seedIfEmpty();
-      await Repo.login('owner@theainak.in', DemoAccounts.password);
+      await Repo.login('owner@theainak.in', pw['owner@theainak.in']!);
       final shopIds = {for (final s in await Repo.shops()) s.code: s.id};
       await Repo.switchShop(shopIds['HO']!);
 
@@ -140,7 +145,7 @@ void main() {
       final nar = shopIds['NAR']!;
       final sig = shopIds['SIG']!;
 
-      await Repo.login('nar@theainak.in', DemoAccounts.password);
+      await Repo.login('nar@theainak.in', pw['nar@theainak.in']!);
       expect(await Repo.canSeeAllShops(), isFalse);
       expect(await Repo.shopScope(), nar);
 
@@ -229,7 +234,7 @@ void main() {
   test(
     'HO login: buys, sees every branch, but still cannot bill customers',
     () async {
-      await Repo.login('ho@theainak.in', DemoAccounts.password);
+      await Repo.login('ho@theainak.in', pw['ho@theainak.in']!);
       final shopIds = {for (final s in await Repo.shops()) s.code: s.id};
       await Repo.switchShop(shopIds['HO']!);
 
@@ -264,7 +269,7 @@ void main() {
   );
 
   test('accountant login: reads the books, cannot change them', () async {
-    await Repo.login('accounts@theainak.in', DemoAccounts.password);
+    await Repo.login('accounts@theainak.in', pw['accounts@theainak.in']!);
     expect(await Repo.canSeeAllShops(), isTrue);
     expect((await Repo.sales(allShops: true)).length, 2);
     expect(Session.canSell(), isFalse);
@@ -281,7 +286,7 @@ void main() {
   });
 
   test('branch stock book: HO transfer in, HO transfer back out', () async {
-    await Repo.login('sig@theainak.in', DemoAccounts.password);
+    await Repo.login('sig@theainak.in', pw['sig@theainak.in']!);
     final shopIds = {for (final s in await Repo.shops()) s.code: s.id};
     await Repo.switchShop(shopIds['SIG']!);
     final prods = await Repo.products();

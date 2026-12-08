@@ -57,10 +57,10 @@ void main() {
     expect(find.text('Logins for this build'), findsOneWidget);
     expect(find.text('owner@theainak.in'), findsOneWidget);
     expect(find.text('nar@theainak.in'), findsOneWidget);
-    expect(find.text(DemoAccounts.password), findsOneWidget);
+    expect(find.text(pass), findsOneWidget);
     // tapping an entry fills the form rather than signing in silently
     await tester.tap(find.text('sig@theainak.in'));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text(DemoAccounts.password), findsOneWidget);
+    expect(find.text(pass), findsOneWidget);
   });
 }
