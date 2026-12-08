@@ -178,3 +178,98 @@ finished build would have been debug-signed and would not install over v3.3.0.
 3. `flutter build apk --release --target-platform android-arm,android-arm64,android-x64`
 4. upload `build/app/outputs/flutter-apk/app-release.apk` to Drive as
    `The-Ainak-v3.4.0-universal.apk` (versionCode 35, versionName 3.4.0 already set).
+
+### v3.4.0 APK — BUILT AND SHIPPED (2026-12-08)
+- Built by **GitHub Actions** (repo `democracydogorg-hub/The-Ainak`, workflow `build-apk.yml`,
+  run 48005735059, commit `e301178`). The sandbox itself cannot build it (2 GB RAM → Gradle
+  OOM); the project's `org.gradle.jvmargs` also had to go from 1200m/512m metaspace to
+  `-Xmx3g -XX:MaxMetaspaceSize=1024m` because AGP 9 needs more metaspace than that.
+- Artifact: `The-Ainak-v3.4.0-universal.apk` — 30,530,920 bytes, ABIs arm64-v8a + armeabi-v7a
+  + x86_64, signed with **APK Signature Scheme v2** using the repo's default signing key
+  (no `theainak.keystore` was available, so it is NOT the v3.3.0 key).
+- Drive: https://drive.google.com/file/d/1vf8A2fZAbXEaSOKhvm-pH4rDnnluXGKd/view
+  sha256 `c7b5c8da01aa43b0ec27e89e6ff6cb6e4ea0886590e40c34ee73ce8eb5aca34c`
+- **Install consequence:** v3.3.0 must be uninstalled first (different key), so the phones
+  need Setup → Backup database → uninstall → install → Restore before v3.4.0 goes on a shop
+  phone. To make v3.4.0 install *over* v3.3.0 instead, rebuild with the original
+  `theainak.keystore` (add `KEYSTORE_B64` + `KEY_PASSWORD` repo secrets and re-run the workflow).
+
+### v3.4.1 (build 36) — first-launch bug fixed, one password per person (2026-12-08)
+Bug seen on a real phone: the login screen rendered before `DemoAccounts.seedIfEmpty()`
+finished, so a fresh install offered "Set up this phone" while the 8 logins already existed →
+pressing CREATE OWNER LOGIN failed with *"A login already exists on this phone"*. Fix: `_Boot`
+in `main.dart` shows "Opening The Ainak…" until the database and the logins are in place.
+Also: each login now has its own password (see `AINAK-LOGINS.md`), not one shared password.
+APK: GitHub run 48009054537, Drive id `1whmDrgipICaTlxfJRfMVLgvV_P_ZpJbV`,
+sha256 `9ccbabb619aec7abaeee3251e9272228faedba732d09ce4960596b14643a46d2`.
+
+### v3.4.2 (build 37) — no credentials on screen (2026-12-08)
+Owner's rule: the app must never print login ids or passwords on the phone. The sign-in screen
+now shows only a short "Your own login" note (no ids, no passwords); the ids/passwords live on
+paper in `AINAK-LOGINS.md`. `test/widget_test.dart` now FAILS the build if any id or password is
+rendered on the sign-in screen. Setup → "Hide the login list" hides the help note too.
+APK: GitHub run 48013904704, Drive id `1hoUVPAPYlkmjTHWLXZSXFpDCpBLsJyB0`,
+sha256 `90c667816b730d9a61cab9db321de17c6ae88b7930cdaaa50f59ce698d9ec16d`.
+
+### v3.5.0 (build 38) — features + permanent signing key (2026-12-08)
+Supersedes 3.4.2. Adds: supplier master (owner/HO add-edit-delete; delete hides a used supplier),
+purchase from an invoice (catalogue pick, typed line that creates the product + stock, or a photo of
+the invoice kept with the purchase), owner/HO branch drill-down (snapshot + stock + bills per branch;
+the HO login now sees all six shops), and "Service / no stock" billing lines (eye test, repair,
+fitting, delivery, custom item — works at HO, on an empty phone, GST respected).
+14 defects found by a new screen sweep were fixed (reports crash, dead Setup buttons, 9 overflows,
+unreachable hide-logins, HO purchase gate). Tests: 41/41. DB v4.
+**Signing:** every build from 3.5.0 is signed with the key in `signing/theainak-upload.jks`
+(cert SHA-256 A9A9A717…F3781C3), stored in repo secrets KEYSTORE_B64/KEY_PASSWORD; CI verifies it
+with apksigner and fails if it is absent. So 3.5.0 installs OVER 3.4.2 — no uninstall (the debug-key
+APKs 3.4.0-3.4.2 still need one uninstall). See SIGNING-KEY.md.
+APK: GitHub run 48030536403, Drive id `10WZ-CXJlLe6OTNKhlvfOugefpWgI7EH3`,
+sha256 `7bc86fbb984471e3178edf1c68b22a485d5033d8c228d59bcfaef6e07b870cec`.
+Notes: AGP 9 release lint crashes on image_picker → `lint { checkReleaseBuilds = false }`.
+
+### ONLINE ARCHITECTURE (2026-12-08) — central server written + tested
+`~/ainak/server/` = the live backend for a single shared database (six branches, HO, owner,
+accountant). FastAPI + SQLite (WAL), money in paise, 33 endpoints: auth/roles/shop isolation,
+shops, users, suppliers, products, stock (+low), billing (service lines supported), purchases with
+invoice photo, transfers, payments, expenses, receivables, day/month/GST/profit reports, audit,
+devices, /health, /version, /docs.
+Verified: `test_live.py` **49/49** (6 branches billing concurrently, retry-not-double-bill, isolation,
+GST totals, credit+collection, accountant read-only, audit) and `stress.py` **200 concurrent bills →
+200 saved, 200 distinct invoices, exact stock**. Dockerfile, docker-compose, systemd unit,
+backup.sh (sqlite backup API) included. A demo instance runs on port 8000 (worker demo.db, owner
+already bootstrapped: owner@theainak.in / Owner@Ainak26).
+Docs: `ONLINE-SETUP.html` (requirements + cost + 9 go-live steps) and `ONLINE-REQUIREMENTS.md`.
+NOT YET DONE: the app's online mode (Server setting + API client), one-time migration of each
+phone's existing bills to the server, and offline queue/retry (offline-first). The app has no HTTP
+dependency yet — that is the next build (v3.6.0).
+
+### ZERO-COST HOSTING KIT (2026-12-08)
+User has domain **digitalduniya.site** and wants ₹0 server cost.
+- `server/app/setup_page.py` + `GET /` `/setup` → browser setup: first-run owner login, add staff
+  logins, shops, connected phones (no curl needed).
+- `server/install-server.sh` (also at repo root): one command on fresh Ubuntu — python venv,
+  systemd `ainak.service` on 127.0.0.1:8000, ufw, cloudflared, cron backup 22:00, data in /var/lib/ainak.
+- `CLOUDFLARE-TUNNEL.md`: nameserver → Cloudflare free, tunnel `ainak`, public hostname
+  api.digitalduniya.site → http://127.0.0.1:8000. No ports, no static IP, free HTTPS.
+- `ZERO-COST-GO-LIVE.md` (repo root + workspace): Route A shop PC vs Route B Oracle free VM
+  (Always Free ARM now **2 OCPU/12 GB** since Jun 2026; idle >7 days can be reclaimed; card needed
+  for identity; GCP e2-micro always-free in us-west1/central1/east1 as a third option), 9 steps.
+- Gotcha: raw.githubusercontent.com returns 404 for .sh paths (md/html fine) → use git clone or
+  `https://cdn.jsdelivr.net/gh/democracydogorg-hub/The-Ainak@main/install-server.sh` (verified 200).
+- Still open: app online mode + migration + offline queue (v3.6.0). Awaiting user's "go".
+
+### CAPACITY FINDING + SERVER CHOICE (2026-12-08)
+- **Bug found and fixed:** under 10–20 simultaneous bills the live server returned 500 for 89/100
+  bills — `sqlite3.ProgrammingError: SQLite objects created in a thread can only be used in that
+  same thread` raised from the `db()` dependency's `finally: conn.close()`. Fix:
+  `open_db(check_same_thread=False)` + `close_db()` helper that swallows errors.
+  The 49-check suite and stress.py missed it (TestClient path); only live-HTTP load found it.
+- **Measured after the fix** (2-core box): 5 counters 50/50 median 11 ms; 10 → 100/100 18 ms;
+  20 → 100/100 30 ms; 30 → 90/90 67 ms = **150–300 bills/sec**.
+- `server/capacity.py` — re-runnable load test (`AINAK_URL`, `AINAK_EMAIL`, `AINAK_PASSWORD`).
+- **Storage:** ~800 bytes per bill (bill + 2 lines). 10 clients × 5 bills/day = 60 KB/day, 22 MB/yr.
+  Photos ~220 MB/yr. RAM: API 54 MB + Caddy 30 + tunnel 40 ≈ 130 MB.
+- **Recommendation:** 2 vCPU / 2 GB Mumbai VPS (Vultr ₹952+GST, Hostinger KVM 2 ₹779–929+GST incl.
+  renewal to ₹999) ≈ ₹11–13.5k/yr; keep Oracle free as staging + off-site backup. Per-client =
+  own container + own volume + own subdomain (no code change, isolation by construction).
+- Deliverable: `SERVER-CHOICE-5-TO-10-CLIENTS.md`.
