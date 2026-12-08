@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Ainak — Online Setup: Requirements &amp; Go-Live</title>
+<style>
+  :root{
+    --bg:#0d0d14; --card:#15151f; --card2:#1b1b28; --line:#2a2a3a;
+    --brand:#f5b921; --cyan:#4fd1c5; --green:#38a169; --red:#e53e3e;
+    --text:#eceaf3; --muted:#9a97ad;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:28px 20px 70px}
+  header{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:24px}
+  .mark{display:flex;align-items:center;gap:12px}
+  .eye{width:42px;height:42px;border-radius:50%;
+    background:radial-gradient(circle at 50% 50%,#0d0d14 0 22%,var(--brand) 23% 55%,#0d0d14 56% 70%,var(--cyan) 71%);
+    box-shadow:0 0 0 2px #000 inset}
+  h1{font-size:23px;margin:0;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  h2{font-size:17px;margin:34px 0 10px;padding-left:10px;border-left:3px solid var(--brand)}
+  h3{font-size:14px;margin:18px 0 6px;color:var(--cyan);letter-spacing:.3px;text-transform:uppercase}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0 8px 20px;padding:0}
+  li{margin:4px 0}
+  code{background:#22222f;padding:1px 5px;border-radius:4px;font-size:12.5px;color:#ffd97a}
+  pre{background:#0a0a10;border:1px solid var(--line);border-radius:10px;padding:12px 14px;
+    overflow-x:auto;font-size:12.5px;line-height:1.5}
+  pre code{background:none;color:#d8d6e6}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .card h4{margin:0 0 6px;font-size:14px}
+  .card .big{font-size:24px;font-weight:800;color:var(--brand)}
+  .tag{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.5px;
+    padding:2px 8px;border-radius:20px;margin-left:6px;vertical-align:middle}
+  .must{background:rgba(229,62,62,.16);color:#ff8f8f}
+  .nice{background:rgba(79,209,197,.14);color:var(--cyan)}
+  .ok{background:rgba(56,161,105,.16);color:#68d391}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:11.5px;letter-spacing:.5px;text-transform:uppercase}
+  .step{background:var(--card2);border:1px solid var(--line);border-radius:14px;
+    padding:14px 16px;margin:12px 0;position:relative}
+  .step .n{position:absolute;left:-12px;top:14px;width:26px;height:26px;border-radius:50%;
+    background:var(--brand);color:#101018;font-weight:800;font-size:13px;display:flex;
+    align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--bg)}
+  .step{padding-left:26px}
+  .step h4{margin:0 0 6px;font-size:14.5px}
+  .note{border-left:3px solid var(--cyan);background:rgba(79,209,197,.07);
+    padding:10px 12px;border-radius:0 10px 10px 0;margin:12px 0;font-size:13.5px}
+  .warn{border-left:3px solid var(--red);background:rgba(229,62,62,.08);
+    padding:10px 12px;border-radius:0 10px 10px 0;margin:12px 0;font-size:13.5px}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .pill{display:inline-block;background:#22222f;border:1px solid var(--line);
+    border-radius:20px;padding:3px 10px;margin:3px 4px 0 0;font-size:11.5px;color:var(--muted)}
+  .kpi{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+  .kpi div{flex:1;min-width:150px;background:var(--card2);border:1px solid var(--line);
+    border-radius:12px;padding:10px 12px}
+  .kpi b{display:block;font-size:18px;color:var(--brand)}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;
+    color:var(--muted);font-size:12px}
+  .chk{list-style:none;margin-left:0}
+  .chk li{padding-left:24px;position:relative}
+  .chk li:before{content:"☐";position:absolute;left:4px;color:var(--brand);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="mark">
+    <div class="eye"></div>
+    <div>
+      <h1>The Ainak — going online</h1>
+      <div class="sub">One live database for six branches, Head Office, owner &amp; accountant ·
+        Requirements, cost and go-live steps · 8 Dec 2026</div>
+    </div>
+  </div>
+</header>
+
+<div class="note">
+  <b>What "online" means here.</b> Today every phone keeps its own copy of the books. With the
+  online build there is <b>one central database</b>: a bill rung in Sigra is in the owner's report
+  before the customer leaves the counter, HO transfers stock and the branch sees it immediately,
+  and the accountant's GST figures come from the same rows — no backup files moving by pen drive.
+  The server for this is <b>already written and tested</b> (49 checks, plus 200 bills at once with
+  zero errors). What remains is hosting it and switching the app to talk to it.
+</div>
+
+<h2>1 · What you must arrange</h2>
+
+<div class="grid two">
+  <div class="card">
+    <h4>A place for the server <span class="tag must">must</span></h4>
+    <p class="small">Any always-on machine: a <b>small PC / mini-PC at Head Office</b>, or a
+      <b>cloud VPS</b>. It must stay switched on and have internet.</p>
+    <p class="small muted">Cheapest: the shop's own PC or a ₹12–15k mini-PC.<br>
+      Best if the shop's power/net is patchy: a cloud VPS.</p>
+  </div>
+  <div class="card">
+    <h4>Broadband at every counter <span class="tag must">must</span></h4>
+    <p class="small">Each branch phone needs a working connection while billing —
+      2G/3G is enough (a bill is ~2 KB), but it must be reachable.</p>
+  </div>
+  <div class="card">
+    <h4>SIM data or shop Wi-Fi <span class="tag must">must</span></h4>
+    <p class="small">4 phones × ~1 GB/month is generous. Any prepaid pack works.</p>
+  </div>
+  <div class="card">
+    <h4>HTTPS (a domain name) <span class="tag must">must for cloud</span></h4>
+    <p class="small">Needed so passwords and bills are not readable on the way. Free with
+      Let's Encrypt; a domain costs ₹700–1,200/year.</p>
+  </div>
+  <div class="card">
+    <h4>Nightly backup <span class="tag must">must</span></h4>
+    <p class="small">A script is included. Best: copy it to the shop's Google Drive daily
+      (a second phone/laptop can do this).</p>
+  </div>
+  <div class="card">
+    <h4>Static / reserved IP <span class="tag nice">nice</span></h4>
+    <p class="small">Only if you host at the shop. A cloud VPS gives you one anyway.</p>
+  </div>
+  <div class="card">
+    <h4>UPS for the server PC <span class="tag nice">nice</span></h4>
+    <p class="small">₹2,500. Keeps bills flowing through a power cut.</p>
+  </div>
+  <div class="card">
+    <h4>Printer at the counter <span class="tag ok">already have</span></h4>
+    <p class="small">Bills still print on the phone as today (share → printer / Bluetooth).</p>
+  </div>
+</div>
+
+<h3>The machine, in numbers</h3>
+<table>
+  <tr><th>Item</th><th>Minimum</th><th>Comfortable (recommended)</th><th>Why</th></tr>
+  <tr><td>CPU</td><td>1 vCPU</td><td>2 vCPU</td><td>Six counters × a few bills an hour is tiny load</td></tr>
+  <tr><td>RAM</td><td>1 GB</td><td>2 GB</td><td>The tested burst of 200 bills used under 200 MB</td></tr>
+  <tr><td>Disk</td><td>10 GB</td><td>25 GB</td><td>10 years of bills ≈ 200 MB + invoice photos</td></tr>
+  <tr><td>OS</td><td>Ubuntu 22.04 / Windows 10</td><td>Ubuntu 24.04 LTS</td><td>Server runs in Docker or plain Python</td></tr>
+  <tr><td>Uptime</td><td>Shop hours</td><td>24×7</td><td>Billing stops if it is off — see the offline rule below</td></tr>
+  <tr><td>Users it carries</td><td colspan="2">Six branches + HO + owner + accountant, 20–40 bills/hour peak</td><td>measured in the stress test</td></tr>
+</table>
+
+<h3>What it costs (per month)</h3>
+<div class="kpi">
+  <div><b>₹0–400</b><span class="small muted">Server at the shop: electricity only; a mini-PC is a one-time ₹12–15k</span></div>
+  <div><b>₹500–1,500</b><span class="small muted">Cloud VPS 1–2 GB (DigitalOcean, Hetzner, Linode, AWS Lightsail, or an Indian host)</span></div>
+  <div><b>₹60–100</b><span class="small muted">Domain name, yearly ₹700–1,200</span></div>
+  <div><b>₹0</b><span class="small muted">HTTPS certificate (Let's Encrypt), the server software, the app</span></div>
+</div>
+<p class="small muted">A realistic total: <b>₹600–1,600/month</b> for a cloud server, or
+  <b>₹0/month</b> after a one-time ₹15,000 mini-PC at Head Office.</p>
+
+<h2>2 · Go-live, step by step</h2>
+
+<div class="step"><div class="n">1</div>
+  <h4>Put the server up (30 minutes)</h4>
+  <p class="small">On the VPS or the HO mini-PC, from the <code>server/</code> folder:</p>
+<pre><code>sudo apt update &amp;&amp; sudo apt install -y docker.io docker-compose-v2
+cd server
+docker compose up -d
+curl http://localhost:8000/health
+# {"ok":true,"shops":6,"users":0,"sales":0}</code></pre>
+  <p class="small muted">No Docker? <code>python3 -m venv .venv &amp;&amp; .venv/bin/pip install -r requirements.txt</code>
+    then the included <code>ainak-server.service</code>.</p>
+</div>
+
+<div class="step"><div class="n">2</div>
+  <h4>Give it a name and a lock (HTTPS)</h4>
+  <p class="small">Point a domain at the server (e.g. <code>api.theainak.in</code>), then:</p>
+<pre><code>sudo apt install -y nginx certbot python3-certbot-nginx
+# nginx: proxy_pass http://127.0.0.1:8000;  for api.theainak.in
+sudo certbot --nginx -d api.theainak.in</code></pre>
+  <p class="small muted">Test: <code>https://api.theainak.in/health</code> must answer. Never run the
+    shops on plain <code>http://</code> over the internet.</p>
+</div>
+
+<div class="step"><div class="n">3</div>
+  <h4>Create the owner account (2 minutes)</h4>
+<pre><code>curl -X POST https://api.theainak.in/auth/bootstrap \
+  -H 'content-type: application/json' \
+  -d '{"name":"Abhishek","email":"owner@theainak.in","password":"your-strong-password"}'</code></pre>
+  <p class="small">Then close the door: set <code>AINAK_ALLOW_BOOTSTRAP=0</code> in
+    <code>docker-compose.yml</code> and <code>docker compose up -d</code> again.</p>
+</div>
+
+<div class="step"><div class="n">4</div>
+  <h4>Create the six logins (5 minutes)</h4>
+  <p class="small">One call per person (or from the app once the online build is installed):
+    manager of each branch with its <code>shop_id</code>, an HO manager, the accountant, and a
+    <code>billing</code> login per counter if you want each cashier named.</p>
+<pre><code>curl -X POST https://api.theainak.in/users -H "Authorization: Bearer &lt;owner token&gt;" \
+  -H 'content-type: application/json' \
+  -d '{"name":"Sigra Manager","email":"sig@theainak.in","password":"...","role":"manager","shop_id":6}'</code></pre>
+</div>
+
+<div class="step"><div class="n">5</div>
+  <h4>Load the catalogue once and push opening stock</h4>
+  <p class="small">Enter products at the owner login, then HO receives one "opening stock" purchase
+    and transfers it to each branch. From that day the stock figure is live for everyone.</p>
+</div>
+
+<div class="step"><div class="n">6</div>
+  <h4>Switch each phone to online mode and sign in</h4>
+  <p class="small">In the app: <b>Setup → Server → <code>https://api.theainak.in</code> → Connect</b>,
+    then sign in with that person's own login. The phone stops keeping a private copy and reads/writes
+    the central books.</p>
+</div>
+
+<div class="step"><div class="n">7</div>
+  <h4>Turn on the backup (10 minutes)</h4>
+<pre><code># once a day at 22:00
+crontab -e
+0 22 * * * /opt/ainak/server/backup.sh &gt;&gt; /var/log/ainak-backup.log 2&gt;&amp;1</code></pre>
+  <p class="small">Then copy <code>/var/lib/ainak/backups</code> to Google Drive nightly (rclone or
+    the Drive app). Keep 30 days. <b>A shop with one copy of its books has no books.</b></p>
+</div>
+
+<div class="step"><div class="n">8</div>
+  <h4>Pilot one branch for two days, then the rest</h4>
+  <p class="small">Run Sigra online while the others stay local. When the owner's dashboard shows
+    Sigra's bills in real time and the day's totals match the cash box, switch the other four.</p>
+</div>
+
+<div class="step"><div class="n">9</div>
+  <h4>Watch it</h4>
+  <p class="small">Owner → <b>Devices</b> shows every phone and when it last called the server; the
+    <b>audit log</b> names who billed, transferred or changed what, from which device. Disk under
+    80%, backup present, <code>/health</code> answering — those three checks are the whole job.</p>
+</div>
+
+<h2>3 · The rules built into the online version</h2>
+<table>
+  <tr><th>Rule</th><th>How it behaves online</th></tr>
+  <tr><td>One bill, one set of books</td><td>Money and stock move in one database transaction — a bill can never take the money and leave the stock</td></tr>
+  <tr><td>A retry is never a second bill</td><td>Every bill carries a device-made ID; a flaky-network retry returns the first result (tested)</td></tr>
+  <tr><td>No overselling</td><td>Two counters selling the last frame at the same moment: one bill wins, the other is told what is left</td></tr>
+  <tr><td>Branch isolation</td><td>A branch login reads and writes only its own shop — enforced in the database query, not by hiding a button</td></tr>
+  <tr><td>HO / owner / accountant</td><td>They see every shop live; the accountant can read everything and change nothing</td></tr>
+  <tr><td>Purchase</td><td>Only the owner and Head Office buy; a branch receives by transfer</td></tr>
+  <tr><td>Services</td><td>Eye test, repair, fitting bill with no stock and never reduce inventory</td></tr>
+  <tr><td>Audit</td><td>Every bill, transfer, purchase, password reset and login is stamped with user + device + time</td></tr>
+</table>
+
+<div class="warn">
+  <b>The one thing "online" costs you: a working internet.</b> If the line or the server is down,
+  the counter cannot bill. The honest options are: (a) keep the current offline build as the fallback
+  at one counter, (b) use a 4G router + UPS so the line rarely dies, or (c) I add
+  <b>offline-first sync</b> — bills are written to the phone first and pushed when the network
+  returns, with conflicts resolved by the server. That is the right answer for Varanasi's power and
+  network, it is a bigger build, and it is the next thing I would do.
+</div>
+
+<h2>4 · What is already done, and what is left</h2>
+<div class="grid two">
+  <div class="card">
+    <h4>Done and tested <span class="tag ok">today</span></h4>
+    <ul class="small">
+      <li>Central server: 33 API endpoints — login &amp; roles, shops, users, suppliers, products,
+        stock, billing, purchases with invoice photo, transfers, payments, expenses, receivables,
+        day/month/GST/profit reports, audit log, device list</li>
+      <li>49 end-to-end checks: six branches billing at once, retries, isolation, GST totals,
+        credit bills and collection, accountant read-only</li>
+      <li>Stress: 200 bills at once → 200 saved, 200 distinct invoice numbers, stock exact</li>
+      <li>Docker + systemd + nightly backup + HTTPS steps</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Left to switch the shops over <span class="tag must">build</span></h4>
+    <ul class="small">
+      <li><b>App online mode</b>: a Server setting + an API client in the app, so the same screens
+        read and write the central books (the app already has the server URL setting)</li>
+      <li><b>Two-way migration</b>: push each phone's existing bills to the server once</li>
+      <li><b>Queue &amp; retry</b>: if the network drops mid-bill, the bill waits and sends itself
+        (no lost bills)</li>
+      <li>Then: printer test at each counter, one-week parallel run, then the offline copy retired</li>
+    </ul>
+  </div>
+</div>
+
+<p class="small muted">Everything above is in the project folder: <code>server/</code> (the live API,
+its tests, the stress test, Docker, systemd, backup) and this page. The API is running right now on
+this workspace on port 8000 — <code>/health</code> shows the six shops ready.</p>
+
+<footer>
+  The Ainak — Vision &amp; Beyond · Optical Retail ERP · Godowlia, Varanasi ·
+  online architecture report, 8 December 2026
+</footer>
+</div>
+</body>
+</html>
