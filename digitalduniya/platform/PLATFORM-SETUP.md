@@ -48,3 +48,22 @@ internet → Cloudflare (free HTTPS + DNS) → one tunnel → Caddy → project 
 - **Memory budget** on a 2 OCPU / 12 GB free VM: Ainak ~200 MB, Caddy ~30 MB, tunnel ~40 MB.
   Fifteen small projects fit; beyond that, move a project to its own VPS (₹400–800/month).
 - **One project crashing must not take the others down** — that is why each is its own container.
+
+## Adding and moving clients — the three scripts
+
+```bash
+# a brand-new client (service + volume + route, wildcard DNS already answers)
+./scripts/new-client.sh client4 "Sharma Optics"
+#   -> then open https://client4.digitalduniya.site/setup and create their owner login
+
+# take ONE client out of this server, safely, while they keep billing
+./scripts/export-client.sh client1
+#   -> exports/client1-2026-12-08.tar.gz  (sqlite online-backup + photos + manifest)
+
+# put them on another machine
+./scripts/import-client.sh client1 exports/client1-2026-12-08.tar.gz
+```
+
+Moving a client between servers (Oracle -> paid VPS, or to their own box) is those three commands
+plus a tunnel restart. The wildcard `*.digitalduniya.site` answers on both machines, so **no DNS
+work, no URL change for the shop**.
