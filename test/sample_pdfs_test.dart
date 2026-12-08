@@ -1,5 +1,6 @@
-// Renders sample documents (invoice + reports) into /home/user/pdf_samples so
-// the layout can be eyeballed without a phone.
+// Renders sample documents (invoice + reports) into a temp folder and prints
+// where they went, so the layout can be eyeballed without a phone. The folder is
+// configurable (PDF_SAMPLES) because a CI runner has no /home/user.
 //   flutter test test/sample_pdfs_test.dart
 import 'dart:io';
 
@@ -13,7 +14,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('write samples', () async {
-    final out = Directory('/home/user/pdf_samples');
+    final out = Directory(
+        Platform.environment['PDF_SAMPLES'] ?? '${Directory.systemTemp.path}/ainak_pdf_samples');
     if (!out.existsSync()) out.createSync(recursive: true);
     PdfService.outputDirOverride = out.path;
 

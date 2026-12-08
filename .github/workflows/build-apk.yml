@@ -1,11 +1,14 @@
 name: Build Ainak APK
 
-# Builds The Ainak v3.5.0 on GitHub's machines and gives you a signed APK to download.
-# Needs two repository secrets (Settings -> Secrets and variables -> Actions):
-#   KEYSTORE_B64  - theainak.keystore, base64 in one line (see BUILD-APK.md, Way 1)
-#   KEY_PASSWORD  - the keystore password
-# If the secrets are absent the build still runs and produces a DEBUG apk, which the shops
-# would have to install after uninstalling v3.3.0 - so set the secrets.
+# Builds The Ainak for the shops on GitHub's machines and hands back a signed APK.
+#
+# Signing: every release from v3.5.0 on is signed with the SAME key, so a new
+# version installs straight over the old one on a phone (data kept, no
+# uninstall). The key lives in two repository secrets:
+#   KEYSTORE_B64  - theainak.keystore, base64 in one line
+#   KEY_PASSWORD  - the keystore password (= key password)
+# The build fails on purpose if they are missing, instead of shipping an APK the
+# phone would refuse with "package conflicts with an existing package".
 
 on:
   workflow_dispatch:
@@ -34,19 +37,19 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > theainak.keystore
-            echo "release keystore restored"
-          else
-            echo "::warning::KEYSTORE_B64 is not set - the APK will be debug-signed and will not install over v3.3.0"
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::KEYSTORE_B64 is missing - refusing to build an APK that phones would reject"
+            exit 1
           fi
+          echo "$KEYSTORE_B64" | base64 -d > theainak.keystore
+          echo "release keystore restored ($(stat -c%s theainak.keystore) bytes)"
 
       - name: Dependencies
         run: flutter pub get
 
-      # every suite: money rules, access rules, the four v3.5 features, and the
-      # screen sweep that renders each screen on a phone window and taps the
-      # buttons (so a dead button or an overflow fails the build, not the shop).
+      # every suite: money rules, access rules, the v3.5 features, and the screen
+      # sweep that renders each screen on a phone window and taps its buttons
+      # (so a dead button or an overflow fails the build, not the shop).
       - name: Tests (money, access, v3.5 features, every screen)
         run: flutter test --concurrency=1
 
@@ -58,16 +61,29 @@ jobs:
           flutter build apk --release \
             --target-platform android-arm,android-arm64,android-x64
 
+      - name: Prove the APK is signed with the Ainak key
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs \
+            build/app/outputs/flutter-apk/app-release.apk | tee /tmp/certs.txt
+          grep -q "CN=The Ainak" /tmp/certs.txt || {
+            echo "::error::APK is not signed with the Ainak release key - phones would refuse it"
+            exit 1
+          }
+          echo "signed with the Ainak release key: installs over the previous version"
+
       - name: Rename for the shops
         run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk \
-             dist/The-Ainak-v3.5.0-universal.apk
-          sha256sum dist/The-Ainak-v3.5.0-universal.apk > dist/The-Ainak-v3.5.0-universal.apk.sha256
+             "dist/The-Ainak-v${VERSION}-universal.apk"
+          sha256sum "dist/The-Ainak-v${VERSION}-universal.apk" > "dist/The-Ainak-v${VERSION}-universal.apk.sha256"
+          cp /tmp/certs.txt dist/The-Ainak-signing-certificate.txt
           ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: The-Ainak-v3.5.0-universal
+          name: The-Ainak-universal-apk
           path: dist/*
           if-no-files-found: error

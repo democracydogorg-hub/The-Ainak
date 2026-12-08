@@ -31,12 +31,23 @@ android {
 
     signingConfigs {
         create("ainak") {
-            // same key as The Ainak v2.0 APK, so updates install over the old app
+            // ONE key for every build from v3.5.0 on, so each new APK installs
+            // over the previous one without uninstalling (and without losing
+            // data). The key file is never committed: the build machine puts it
+            // in the repo root (CI: from the KEYSTORE_B64 secret).
             val ks = file("../../theainak.keystore")
             if (ks.exists()) {
                 storeFile = ks
+                // a JKS is written by keytool; a .keystore from Android Studio
+                // is a PKCS12, and Gradle has to be told which one it is.
+                storeType = run {
+                    // 0xFEEDFEED marks a JKS; anything else (0x3082...) is a PKCS12
+                    val b = ks.readBytes()
+                    if (b.size > 4 && b[0] == 0xFE.toByte() && b[1] == 0xED.toByte() &&
+                        b[2] == 0xFE.toByte() && b[3] == 0xED.toByte()) "JKS" else "PKCS12"
+                }
                 storePassword = System.getenv("AINAK_KS_PASS") ?: "theainak123"
-                keyAlias = "theainak"
+                keyAlias = System.getenv("AINAK_KEY_ALIAS") ?: "theainak"
                 keyPassword = System.getenv("AINAK_KEY_PASS") ?: "theainak123"
             }
         }
