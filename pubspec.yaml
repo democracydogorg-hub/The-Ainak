@@ -1,0 +1,35 @@
+name: the_ainak
+description: "The Ainak — Optical ERP. Fully offline: billing, GST invoices, stock, HO→branch transfers, payments, reports. Data stored on the device."
+publish_to: 'none'
+version: 3.4.0+35
+
+environment:
+  sdk: ^3.14.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  sqflite: ^2.3.3+1
+  sqflite_common_ffi: ^2.3.3
+  sqlite3_flutter_libs: ^0.5.24
+  path: ^1.9.0
+  path_provider: ^2.1.4
+  crypto: ^3.0.5
+  pdf: ^3.11.1
+  printing: ^5.13.4
+  share_plus: ^10.0.2
+  shared_preferences: ^2.3.2
+  window_manager: ^0.4.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/DejaVuSans.ttf
+    - assets/fonts/DejaVuSans-Bold.ttf
+    - assets/logo_wide.jpg
+    - assets/logo_mark.png
