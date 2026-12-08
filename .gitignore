@@ -1,0 +1,20 @@
+# Flutter / Dart
+.dart_tool/
+build/
+.packages
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+# local secrets & machine files
+*.keystore
+*.jks
+key.properties
+android/local.properties
+android/.gradle/
+android/app/.cxx/
+.idea/
+.vscode/
+# generated
+*.g.dart.lock
