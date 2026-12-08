@@ -61,6 +61,7 @@ class _Boot extends StatefulWidget {
 
 class _BootState extends State<_Boot> {
   String? _error;
+  bool _ready = false;
 
   @override
   void initState() {
@@ -73,7 +74,7 @@ class _BootState extends State<_Boot> {
       Db.initPlatform(); // safe to call twice; needed before the first open
       await Db.db; // creates + seeds on first launch
       await DemoAccounts.seedIfEmpty(); // the shop's logins (no-op once they exist)
-      if (mounted) setState(() {});
+      if (mounted) setState(() => _ready = true);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
@@ -81,6 +82,27 @@ class _BootState extends State<_Boot> {
 
   @override
   Widget build(BuildContext context) {
+    // Nothing is shown until the database AND the logins are in place. Showing
+    // the login screen earlier made it offer "Set up this phone" while the owner
+    // login already existed — the signup then failed with "A login already
+    // exists on this phone".
+    if (!_ready && _error == null) {
+      return const Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 14),
+              Text(
+                'Opening The Ainak…',
+                style: TextStyle(fontSize: 12, color: AinakColors.muted),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (_error != null) {
       return Scaffold(
         body: Center(
