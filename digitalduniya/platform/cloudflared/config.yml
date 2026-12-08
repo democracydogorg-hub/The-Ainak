@@ -1,0 +1,23 @@
+# One tunnel for the whole domain. Add a project → add ONE line here, then
+# `docker compose restart cloudflared`. Nothing else to touch.
+#
+# Works because both the tunnel ingress and the DNS record are wildcards:
+#   *.digitalduniya.site  CNAME  <TUNNEL-ID>.cfargotunnel.com
+# (Cloudflare supports proxied wildcard records on the free plan.)
+
+tunnel: digitalduniya
+credentials-file: /etc/cloudflared/credentials.json
+
+ingress:
+  # every subdomain of the domain, one rule, for ever
+  - hostname: "*.digitalduniya.site"
+    service: http://caddy:80
+
+  # the apex and www
+  - hostname: digitalduniya.site
+    service: http://caddy:80
+  - hostname: www.digitalduniya.site
+    service: http://caddy:80
+
+  # anything else (other domains routed to this tunnel) → closed
+  - service: http_status:404

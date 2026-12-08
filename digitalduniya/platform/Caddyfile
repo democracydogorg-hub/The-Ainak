@@ -1,0 +1,47 @@
+# digitalduniya.site — every project, one front door.
+#
+# cloudflared sends everything for *.digitalduniya.site here over the internal
+# network; Caddy decides which container answers by hostname.
+# TLS is terminated at Cloudflare, so Caddy listens on plain :80 internally —
+# no certificates to renew on this machine, ever.
+
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+# ── the front page: a small index of everything you run ───────────────────────
+http://digitalduniya.site, http://www.digitalduniya.site {
+	root * /srv/site
+	file_server
+	encode gzip
+}
+
+# ── project 1 · The Ainak ────────────────────────────────────────────────────
+http://ainak.digitalduniya.site {
+	reverse_proxy ainak:8000
+}
+
+# the API-only address used by the phones (same container, cleaner for staff)
+http://api.digitalduniya.site {
+	reverse_proxy ainak:8000
+}
+
+# ── project 2 · example: static site / landing page ──────────────────────────
+http://site2.digitalduniya.site {
+	root * /srv/site2
+	file_server
+}
+
+# ── project 3 · example: an app on its own port ──────────────────────────────
+# http://app3.digitalduniya.site {
+# 	reverse_proxy api2:3000
+# }
+
+# ── catch-all: a friendly "no such project" instead of a browser error ───────
+http://*.digitalduniya.site {
+	respond "This address is not a live project yet. — digitalduniya.site" 404
+}

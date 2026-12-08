@@ -1,0 +1,71 @@
+# The Ainak — the one server that hosts every project on digitalduniya.site
+#
+#   internet → Cloudflare (free HTTPS, DNS) → cloudflared tunnel → Caddy → project containers
+#
+# Nothing is exposed on the internet. No ports are opened on the router or firewall.
+# The only two things running on the machine: cloudflared + caddy.
+#
+# Add a project = 3 edits: a service below, a block in Caddyfile, a hostname in the tunnel.
+
+name: digitalduniya
+
+services:
+  # ── the front door ───────────────────────────────────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    container_name: dd-caddy
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data          # keep this: it holds the internal certificates
+      - caddy_config:/config
+    networks: [edge]
+    # no ports: only the tunnel can reach it
+
+  # ── the tunnel to Cloudflare ────────────────────────────────────────────────
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: dd-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./cloudflared:/etc/cloudflared:ro
+    networks: [edge]
+    depends_on: [caddy]
+
+  # ── project 1: The Ainak (live) ─────────────────────────────────────────────
+  ainak:
+    build: /opt/ainak/server          # the repo clone; or use the published image
+    container_name: dd-ainak
+    restart: unless-stopped
+    environment:
+      AINAK_DB: /data/theainak.db
+      AINAK_PHOTOS: /data/invoices
+      AINAK_ALLOW_BOOTSTRAP: "1"      # set to 0 after the owner login exists
+    volumes:
+      - ainak_data:/data
+    networks: [edge]
+
+  # ── project 2 example: a plain website / small app ──────────────────────────
+  # web:
+  #   image: nginx:alpine
+  #   restart: unless-stopped
+  #   volumes: [./web:/usr/share/nginx/html:ro]
+  #   networks: [edge]
+
+  # ── project 3 example: Node API ─────────────────────────────────────────────
+  # api2:
+  #   build: ./projects/api2
+  #   restart: unless-stopped
+  #   environment:
+  #     DATABASE_URL: file:/data/app.db
+  #   volumes: [api2_data:/data]
+  #   networks: [edge]
+
+networks:
+  edge:
+
+volumes:
+  caddy_data:
+  caddy_config:
+  ainak_data:
