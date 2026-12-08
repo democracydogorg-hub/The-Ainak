@@ -253,10 +253,23 @@ CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at);
 def open_db(path: str | None = None) -> sqlite3.Connection:
     p = path or DB_PATH
     os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
-    conn = sqlite3.connect(p, timeout=30, isolation_level=None)
+    # check_same_thread=False: FastAPI may resume the dependency teardown on a
+    # different worker thread than the one that opened the connection; under 20
+    # concurrent bills that raised "SQLite objects created in a thread can only
+    # be used in that same thread" and 89 of 100 bills failed. Each request
+    # still has its own connection, and one request = one thread.
+    conn = sqlite3.connect(p, timeout=30, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout=30000")
     return conn
+
+
+def close_db(conn: sqlite3.Connection) -> None:
+    """Close a connection from any thread, never raising."""
+    try:
+        conn.close()
+    except sqlite3.Error:
+        pass
 
 
 def init_db(path: str | None = None) -> None:

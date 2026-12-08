@@ -23,7 +23,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from . import auth
-from .db import init_db, open_db, tx
+from .db import close_db, init_db, open_db, tx
 from .setup_page import SETUP_HTML
 
 app = FastAPI(title="The Ainak Central API", version="1.0.0")
@@ -46,7 +46,7 @@ def ensure_ready() -> None:
     try:
         auth.bootstrap_if_empty(conn)
     finally:
-        conn.close()
+        close_db(conn)
     _READY = True
 
 
@@ -61,7 +61,7 @@ def db():
     try:
         yield conn
     finally:
-        conn.close()
+        close_db(conn)
 
 
 User = Depends(auth.current_user)
@@ -245,7 +245,7 @@ def health():
         return {"ok": True, "shops": shops, "users": users, "sales": sales,
                 "server_time": auth.now()}
     finally:
-        conn.close()
+        close_db(conn)
 
 
 @app.get("/version")
