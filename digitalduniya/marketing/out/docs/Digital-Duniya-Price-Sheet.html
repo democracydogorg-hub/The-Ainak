@@ -1,0 +1,195 @@
+<html><head><meta charset='utf-8'><style>
+@font-face{font-family:'Poppins';font-weight:400;src:url('file:///home/user/digitalduniya/marketing/fonts/Poppins-Regular.ttf');}
+@font-face{font-family:'Poppins';font-weight:500;src:url('file:///home/user/digitalduniya/marketing/fonts/Poppins-Medium.ttf');}
+@font-face{font-family:'Poppins';font-weight:600;src:url('file:///home/user/digitalduniya/marketing/fonts/Poppins-SemiBold.ttf');}
+@font-face{font-family:'Poppins';font-weight:700;src:url('file:///home/user/digitalduniya/marketing/fonts/Poppins-Bold.ttf');}
+@font-face{font-family:'Poppins';font-weight:800;src:url('file:///home/user/digitalduniya/marketing/fonts/Poppins-ExtraBold.ttf');}
+@font-face{font-family:'NotoDev';font-weight:400;src:url('file:///home/user/digitalduniya/marketing/fonts/NotoSansDevanagari-Regular.ttf');}
+@font-face{font-family:'NotoDev';font-weight:700;src:url('file:///home/user/digitalduniya/marketing/fonts/NotoSansDevanagari-Bold.ttf');}
+
+@page {
+  size: A4;
+  margin: 18mm 16mm 20mm 16mm;
+  @bottom-left {
+    content: "Digital Duniya · digitalduniya.site · +91 00000 00000";
+    font-family: 'Poppins'; font-size: 7.5pt; color: #8b8898;
+  }
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font-family: 'Poppins'; font-size: 7.5pt; color: #8b8898;
+  }
+}
+@page cover {
+  margin: 0;
+  background: #0d0d14;
+  @bottom-left { content: ""; }
+  @bottom-right { content: ""; }
+}
+
+* { box-sizing: border-box; }
+body {
+  font-family: 'Poppins', 'NotoDev', 'DejaVu Sans', sans-serif;
+  font-size: 9.6pt; line-height: 1.55; color: #1a1a22; margin: 0;
+}
+h1, h2, h3, h4 { margin: 0; line-height: 1.2; letter-spacing: -.2pt; }
+h1 { font-size: 21pt; font-weight: 800; }
+h2 { font-size: 14pt; font-weight: 700; color: #0d0d14;
+      margin: 0 0 3mm 0; padding-bottom: 2mm; border-bottom: 1.2pt solid #f5b921; }
+h3 { font-size: 11pt; font-weight: 700; margin: 5mm 0 1.5mm 0; }
+p { margin: 0 0 3mm 0; }
+ul { margin: 0 0 3mm 0; padding-left: 5mm; }
+li { margin-bottom: 1.2mm; }
+.hi { font-family: 'NotoDev', 'Poppins', sans-serif; }
+.muted { color: #6d6a7c; }
+.small { font-size: 8.4pt; }
+.tiny { font-size: 7.4pt; }
+.gold { color: #b07d05; }
+.bold { font-weight: 700; }
+.center { text-align: center; }
+.right { text-align: right; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+
+/* cover */
+.cover {
+  page: cover; height: 297mm; padding: 26mm 20mm; color: #eceaf3;
+  background:
+    radial-gradient(120mm 90mm at 100% 0%, rgba(245,185,33,.18), transparent 60%),
+    radial-gradient(110mm 80mm at 0% 100%, rgba(79,209,197,.15), transparent 60%),
+    #0d0d14;
+}
+.cover .mark-row { display: flex; align-items: center; gap: 4mm; }
+.cover h1 { font-size: 30pt; color: #eceaf3; margin-top: 30mm; }
+.cover .sub { font-size: 12pt; color: #b9b6c8; margin-top: 4mm; line-height: 1.55; }
+.cover .band { margin-top: 12mm; border-left: 2pt solid #f5b921; padding-left: 5mm; }
+.cover .foot { position: absolute; bottom: 22mm; left: 20mm; right: 20mm;
+                font-size: 8.5pt; color: #9a97ad; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; margin: 0 0 4mm 0; }
+th, td { text-align: left; padding: 2.2mm 2.6mm; border-bottom: 0.6pt solid #e2e0da;
+          vertical-align: top; }
+th { background: #f6f4ef; font-size: 8pt; text-transform: uppercase;
+      letter-spacing: .5pt; color: #55525f; font-weight: 700; }
+tr { page-break-inside: avoid; }
+td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.zebra tbody tr:nth-child(even) td { background: #faf9f6; }
+
+/* boxes */
+.box { border: 0.8pt solid #ded9cc; background: #f6f4ef; border-radius: 2.5mm;
+        padding: 4mm 4.5mm; margin: 0 0 4mm 0; }
+.box.gold { border-color: #f5b921; background: #fffaf0; }
+.box.dark { background: #0d0d14; border-color: #0d0d14; color: #eceaf3; }
+.box.dark h3, .box.dark h2 { color: #eceaf3; border: 0; }
+.note { border-left: 2.5pt solid #4fd1c5; background: #f2fbfa; padding: 3mm 4mm;
+         margin: 0 0 4mm 0; font-size: 8.8pt; }
+.warn { border-left: 2.5pt solid #dd6b20; background: #fffaf3; padding: 3mm 4mm;
+         margin: 0 0 4mm 0; font-size: 8.8pt; }
+
+/* grid of two/three columns without flex quirks */
+table.cols { border: 0; margin-bottom: 4mm; }
+table.cols > tbody > tr > td { border: 0; padding: 0 3mm 0 0; vertical-align: top; }
+table.cols > tbody > tr > td:last-child { padding-right: 0; }
+
+/* price cards */
+.price-card { border: 1pt solid #ded9cc; border-radius: 3mm; padding: 4mm; height: 100%; }
+.price-card.hot { border-color: #f5b921; background: #fffaf0; }
+.price-card .name { font-size: 8pt; letter-spacing: .8pt; text-transform: uppercase;
+                     color: #6d6a7c; font-weight: 700; }
+.price-card .amount { font-size: 22pt; font-weight: 800; margin: 1mm 0 0; color: #1a1a22; }
+.price-card.hot .amount { color: #a8730a; }
+.price-card ul { padding-left: 4mm; margin-top: 2mm; font-size: 8.4pt; }
+
+/* facts strip */
+table.facts { border: 0; margin: 0 0 5mm 0; }
+table.facts td { border: 0; text-align: center; padding: 3mm 1mm;
+                  border-top: 1pt solid #e2e0da; border-bottom: 1pt solid #e2e0da; }
+table.facts .n { font-size: 17pt; font-weight: 800; color: #a8730a; line-height: 1; }
+table.facts .l { font-size: 7.2pt; color: #6d6a7c; margin-top: 1mm; line-height: 1.3; }
+
+/* agreement bits */
+.blank { display: inline-block; border-bottom: 0.8pt solid #7a7787;
+          min-width: 55mm; height: 4.6mm; }
+.blank.short { min-width: 28mm; }
+.blank.tiny { min-width: 16mm; }
+.cb { display: inline-block; width: 3.6mm; height: 3.6mm; border: 0.8pt solid #7a7787;
+       margin-right: 2mm; vertical-align: -0.4mm; }
+.clause { margin-bottom: 3.5mm; page-break-inside: avoid; }
+.clause .n { font-weight: 800; color: #a8730a; }
+.sig { margin-top: 10mm; }
+.sig table td { border: 0; border-top: 0.8pt solid #55525f; padding-top: 2mm;
+                 width: 45%; font-size: 8pt; color: #55525f; }
+.toc a { color: #1a1a22; text-decoration: none; }
+.toc td { border-bottom: 0.4pt dotted #cfcbc0; }
+</style></head><body>
+    <div style="display:flex;align-items:center;gap:4mm;margin-bottom:6mm">
+      <svg viewBox="0 0 100 100" width="52" height="52">
+  <circle cx="50" cy="50" r="46" fill="#0d0d14" stroke="#f5b921" stroke-width="4"/>
+  <circle cx="50" cy="50" r="30" fill="none" stroke="#4fd1c5" stroke-width="3" opacity=".55"/>
+  <circle cx="50" cy="50" r="16" fill="#f5b921"/>
+  <circle cx="50" cy="50" r="7" fill="#0d0d14"/>
+  <circle cx="44" cy="44" r="3.2" fill="#fff" opacity=".85"/>
+</svg>
+      <div>
+        <div style="font-size:14pt;font-weight:800">Digital Duniya — price sheet</div>
+        <div class="small muted">The Ainak · Optical Retail ERP · December 2026</div>
+      </div>
+      <div class="right" style="margin-left:auto;font-size:8pt;color:#6d6a7c">
+        +91 00000 00000<br>digitalduniya.site
+      </div>
+    </div>
+    <table class="cols"><tr>
+        <td style="width:33.3%"><div class="price-card">
+          <div class="name">Counter</div>
+          <div class="amount" style="font-size:18pt">₹4,999</div>
+          <div class="small muted">per year</div><div class="small muted">+ ₹2,000 one-time</div>
+          <div class="small muted" style="margin-top:2mm">One shop · one or two counters</div>
+          <ul><li>GST and non-GST bills, thermal + A4 print</li><li>Stock with frames, lenses, sunglasses, solutions</li><li>Day report and cash summary on the phone</li><li>Customer and prescription records</li><li>Nightly backup included</li><li>Hindi support on WhatsApp</li></ul>
+        </div></td>
+        <td style="width:33.3%"><div class="price-card hot">
+          <div class="name">Multi-branch</div>
+          <div class="amount" style="font-size:18pt">₹14,999</div>
+          <div class="small muted">per year</div><div class="small muted">+ ₹5,000 one-time</div>
+          <div class="small muted" style="margin-top:2mm">2–6 branches with a Head Office</div>
+          <ul><li>Everything in Counter, for every branch</li><li>HO to branch stock transfers with one click</li><li>Owner dashboard: all branches, live</li><li>Separate login for every person, role-limited</li><li>Purchase bills with supplier invoice photo</li><li>GST, day, month and profit reports</li></ul>
+        </div></td>
+        <td style="width:33.3%"><div class="price-card">
+          <div class="name">Setup & Training</div>
+          <div class="amount" style="font-size:18pt">₹2,000–5,000</div>
+          <div class="small muted">one-time</div>
+          <div class="small muted" style="margin-top:2mm">One-time, every client</div>
+          <ul><li>Catalogue load: frames, lenses, brands, rates</li><li>Opening stock at each branch</li><li>Staff training at the counter, in Hindi</li><li>Phones and printer set up before we leave</li></ul>
+        </div></td></tr></table>
+    <h3>Add-ons (only if needed)</h3>
+    <table class="zebra">
+      <thead><tr><th>Add-on</th><th class="num">Price</th><th>Notes</th></tr></thead>
+      <tbody><tr><td>Extra branch</td><td class='num bold'>₹2,000 / year</td><td class='small muted'>7th branch and beyond</td></tr><tr><td>WhatsApp bill to customer</td><td class='num bold'>₹1,000 / year</td><td class='small muted'>PDF bill on the customer's WhatsApp</td></tr><tr><td>AMC + priority support</td><td class='num bold'>₹2,000 / year</td><td class='small muted'>Same-day answer, updates, backup check</td></tr><tr><td>Data migration</td><td class='num bold'>₹1,500 one-time</td><td class='small muted'>Existing Excel/Tally customer list, opening stock</td></tr></tbody>
+    </table>
+    <table class="cols"><tr>
+      <td style="width:50%">
+        <div class="box" style="margin:0">
+          <b>Included in every plan</b>
+          <ul class="small" style="margin-bottom:0">
+            <li>Nightly backup, kept 30 days, two copies</li>
+            <li>Separate login per person</li>
+            <li>Hindi support on WhatsApp</li>
+            <li>Free updates</li>
+            <li>Data export any time</li>
+          </ul>
+        </div>
+      </td>
+      <td style="width:50%">
+        <div class="box gold" style="margin:0">
+          <b>Payment</b>
+          <ul class="small" style="margin-bottom:0">
+            <li>50% on signing, 50% on go-live</li>
+            <li>Yearly fee renews on the go-live date</li>
+            <li>GST extra as applicable</li>
+            <li>No per-bill, per-user or hidden charge</li>
+          </ul>
+        </div>
+      </td>
+    </tr></table>
+    <p class="tiny muted" style="margin-top:4mm">Digital Duniya · Godowlia, Varanasi, Uttar Pradesh · hello@digitalduniya.site ·
+    Prices valid 90 days from the date above. This sheet is not a tax invoice.</p>
+    </body></html>
