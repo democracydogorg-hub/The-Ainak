@@ -104,13 +104,13 @@ async function makeInvoicePdf(s,items){
  // Eye-test box, modeled on the supplied older invoice.
  let rx=s.rx?.values||s.rx||{};if(rx.values_json){try{rx=JSON.parse(rx.values_json)}catch{}}
  const rxFields=[rx.doctor,rx.r_sph,rx.r_cyl,rx.r_axis,rx.l_sph,rx.l_cyl,rx.l_axis,rx.r_near_add,rx.l_near_add,rx.r_vision_without_glass,rx.l_vision_without_glass,rx.r_vision_with_glass,rx.l_vision_with_glass,rx.pd,rx.lens_types,rx.notes];
- const rxBottom=sumTop-120-15;
+ const rxBottom=sumTop-120-15;let footerAnchor=sumTop;
  if(rxFields.some(v=>String(v||'').trim())){
-  const h=140,ry=rxBottom-h;
+  const h=140,ry=rxBottom-h;footerAnchor=ry;
   ops.push('0.93 0.96 0.96 rg 40 '+ry+' 515 '+h+' re f','0.80 0.88 0.88 RG 0.7 w 40 '+ry+' 515 '+h+' re S',txt(50,ry+124,8,'EYE TEST / POWER (Rx)','0.07 0.45 0.42'),txt(50,ry+109,7,'Prescription '+s.invoice_no+' · Doctor: '+(rx.doctor||'-'),'0.32 0.40 0.44'),txt(285,ry+93,7,'R (RE)','0.07 0.45 0.42'),txt(430,ry+93,7,'L (LE)','0.07 0.45 0.42'),txt(50,ry+78,7,'Distance SPH / CYL / Axis','0.20 0.27 0.31'),txt(275,ry+78,7,`${rx.r_sph||'-'} / ${rx.r_cyl||'-'} / ${rx.r_axis||'-'}`),txt(420,ry+78,7,`${rx.l_sph||'-'} / ${rx.l_cyl||'-'} / ${rx.l_axis||'-'}`),txt(50,ry+63,7,'Near / add','0.20 0.27 0.31'),txt(275,ry+63,7,rx.r_near_add||'-'),txt(420,ry+63,7,rx.l_near_add||'-'),txt(50,ry+48,7,'Vision without glass','0.20 0.27 0.31'),txt(275,ry+48,7,rx.r_vision_without_glass||'-'),txt(420,ry+48,7,rx.l_vision_without_glass||'-'),txt(50,ry+33,7,'Vision with glass','0.20 0.27 0.31'),txt(275,ry+33,7,rx.r_vision_with_glass||'-'),txt(420,ry+33,7,rx.l_vision_with_glass||'-'),txt(50,ry+18,7,'Pupillary distance (PD) / Lens','0.20 0.27 0.31'),txt(275,ry+18,7,`${rx.pd||'-'} · ${rx.lens_types||'-'}`),txt(50,ry+3,6,'Notes: '+compact(rx.notes||'-').slice(0,88),'0.32 0.40 0.44'));
  }
  // Footer includes editable branch contact fields; Settings is the source of truth.
- const footerTop=Math.max(117,(rxFields.some(v=>String(v||'').trim())?ry:sumTop)-18),footerY=footerTop-66,contacts=state.invoiceContact||{};
+ const footerTop=Math.max(117,footerAnchor-18),footerY=footerTop-66,contacts=state.invoiceContact||{};
  const contactLine=`${branch.name||'The Ainak'} · ${branch.address||'Address not configured'} · Branch phone ${branch.phone||'not configured'}`;
  const centralLine=`Customer care ${contacts.customer_care_phone||'not configured'} · ${contacts.support_email||'email not configured'} · ${contacts.website||'https://theainak.in'}`;
  const customFooter=branch.footer_note||'Computer-generated invoice.';
