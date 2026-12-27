@@ -15,6 +15,31 @@ async function shopExists(env,id){return env.DB.prepare('SELECT * FROM shops WHE
 
 export async function extendedBusinessRoute(req,env,u,url){
  const p=url.pathname,m=req.method;
+ // Central invoice contacts: readable by authenticated staff; editable only by owner.
+ if(p==='/settings/invoice-contact'&&m==='GET'){
+  if(!u)return bad('sign in first',401);
+  const rows=(await env.DB.prepare('SELECT key,value FROM app_settings WHERE key IN (?,?,?)').bind('customer_care_phone','invoice_website','support_email').all()).results;
+  const values=Object.fromEntries(rows.map(x=>[x.key,x.value]));
+  return json({customer_care_phone:values.customer_care_phone||'',website:values.invoice_website||'https://theainak.in',support_email:values.support_email||''});
+ }
+ if(p==='/settings/invoice-contact'&&m==='PATCH'){
+  if(!u)return bad('sign in first',401);if(!owner(u))return bad('only the owner can edit central invoice contacts',403);
+  const b=await body(req);if(!b)return bad('invalid JSON');
+  const map={customer_care_phone:'customer_care_phone',website:'invoice_website',support_email:'support_email'};
+  const t=ts(),q=[];
+  for(const [field,key] of Object.entries(map))if(Object.hasOwn(b,field)){
+   const value=String(b[field]||'').trim().slice(0,240);
+   if(field==='website'&&value&&!/^https?:\/\//i.test(value))return bad('website must begin with http:// or https://');
+   if(field==='support_email'&&value&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))return bad('enter a valid support email address');
+   q.push(env.DB.prepare('INSERT INTO app_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at,updated_by=excluded.updated_by').bind(key,value,t,u.email));
+  }
+  if(!q.length)return bad('no central invoice contact fields supplied');
+  q.push(env.DB.prepare('INSERT INTO audit_log(at,user_email,action,ref,detail) VALUES(?,?,?,?,?)').bind(t,u.email,'invoice.contact.edit','central','customer care, website and email updated'));
+  await env.DB.batch(q);
+  const rows=(await env.DB.prepare('SELECT key,value FROM app_settings WHERE key IN (?,?,?)').bind('customer_care_phone','invoice_website','support_email').all()).results;
+  const values=Object.fromEntries(rows.map(x=>[x.key,x.value]));
+  return json({ok:true,customer_care_phone:values.customer_care_phone||'',website:values.invoice_website||'https://theainak.in',support_email:values.support_email||''});
+ }
  // Branch manager submits a selected stock return; submitted quantities leave branch-available stock immediately.
  if(p==='/stock/returns/request'&&m==='POST'){
   if(!u)return bad('sign in first',401);

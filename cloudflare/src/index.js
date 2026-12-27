@@ -54,7 +54,7 @@ async function route(req,env){
   }
   const business=await businessRoute(req,env,u,url);if(business)return business;
   // Fail closed for all remaining application APIs until they have been ported and tested.
-  const apiRoots=['/users','/suppliers','/products','/stock','/sales','/sync','/purchases','/transfers','/payments','/receivables','/expenses','/reports','/audit','/devices','/admin'];
+  const apiRoots=['/users','/suppliers','/products','/stock','/sales','/sync','/purchases','/transfers','/payments','/receivables','/expenses','/reports','/audit','/devices','/admin','/settings'];
   if(path.startsWith('/auth/')||path==='/auth'||path.startsWith('/api/')||apiRoots.some(p=>path===p||path.startsWith(p+'/')))return err('Cloudflare API migration is incomplete; this endpoint is not enabled.',501);
   if(path==='/pwa'||path.startsWith('/pwa/')){
     const assetPath=path==='/pwa'||path==='/pwa/'?'/index.html':path.slice('/pwa'.length);
