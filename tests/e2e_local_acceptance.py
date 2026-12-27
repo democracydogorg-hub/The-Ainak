@@ -37,6 +37,27 @@ st,products=req('/products',token=manager);ok(st==200 and all('cost_paise' not i
 st,d=req('/purchases',token=manager);ok(st==403,'branch denied purchase ledger / costs')
 st,d=req('/reports/profit?from_=2026-12-01&to=2026-12-31',token=manager);ok(st==403,'branch denied P&L by API')
 st,d=req('/reports/profit?from_=2026-12-01&to=2026-12-31',token=owner);ok(st==200,'owner/HO can calculate P&L')
+# Central invoice contacts: readable by authenticated staff, owner-only edits.
+st,contact=req('/settings/invoice-contact',token=owner);ok(st==200 and contact.get('website')=='https://theainak.in','central invoice contacts load with website default')
+st,contact=req('/settings/invoice-contact','PATCH',{'customer_care_phone':'18000000000','support_email':'help@example.invalid','website':'https://theainak.in'},owner);ok(st==200,'owner updates central invoice contacts')
+st,contact=req('/settings/invoice-contact',token=manager);ok(st==200 and contact.get('support_email')=='help@example.invalid','branch staff can read central invoice contacts')
+st,d=req('/settings/invoice-contact','PATCH',{'support_email':'changed@example.invalid'},manager);ok(st==403,'branch manager denied central contact edit')
+# Strict branch isolation and no branch-to-branch transfer.
+other=next(s for s in shops if not s.get('is_hq') and s['id']!=bid);other_id=other['id'];hq=next(s for s in shops if s.get('is_hq'));hq_id=hq['id']
+st,d=req('/stock?shop_id='+str(other_id),token=manager);ok(st==403,'branch manager denied another branch stock')
+st,d=req('/sales?shop_id='+str(other_id),token=manager);ok(st==403,'branch manager denied another branch sales')
+st,d=req('/transfers','POST',{'uuid':str(uuid.uuid4()),'from_shop':bid,'to_shop':other_id,'items':[{'sku':'DEMO-FRAME-001','qty':1}]},manager);ok(st==403,'branch cannot initiate branch-to-branch transfer')
+# HO purchase receiving, then HO-to-branch transfer.
+st,d=req('/purchases','POST',{'uuid':str(uuid.uuid4()),'shop_id':hq_id,'supplier':'Synthetic Supplier','bill_no':'SYNTH-E2E','lines':[{'sku':'DEMO-FRAME-001','qty':3,'rate':500,'gst_pct':0}],'device_id':'e2e-hq'},owner);ok(st==200,'owner receives purchase at HO')
+st,hqstock=req('/stock?shop_id='+str(hq_id),token=owner);hqrow=next(x for x in hqstock['items'] if x['sku']=='DEMO-FRAME-001')
+st,d=req('/transfers','POST',{'uuid':str(uuid.uuid4()),'from_shop':hq_id,'to_shop':bid,'items':[{'sku':'DEMO-FRAME-001','qty':1}],'note':'synthetic acceptance transfer'},owner);ok(st==200,'HO transfers stock to a branch')
+# Branch manager return request and owner-selected quarantine disposition.
+st,d=req('/stock/returns/request','POST',{'uuid':str(uuid.uuid4()),'lines':[{'sku':'DEMO-FRAME-001','qty':1,'condition':'defective'}],'note':'synthetic return test'},manager);ok(st==200,'branch manager submits stock return')
+st,pending=req('/stock/returns/pending',token=owner);request=next((x for x in pending if x['uuid']==d['uuid']),None);ok(st==200 and request is not None,'owner sees pending branch return')
+line=request['items'][0]
+st,d=req('/stock/returns/'+str(request['id'])+'/receive','POST',{'lines':[{'item_id':line['id'],'accepted_qty':1,'disposition':'quarantine'}]},owner);ok(st==200 and d.get('status')=='received','owner accepts quantity and selects quarantine disposition')
+st,mine=req('/stock/returns/mine',token=manager);ok(st==200 and any(x['uuid']==request['uuid'] and x['status']=='received' for x in mine),'branch manager sees completed return status')
+st,backup=req('/admin/backup',token=owner);ok(st==200 and backup.get('format')=='ainak-d1-export-v1','owner-only logical backup export available')
 # branches accept with-GST and no-GST billing
 for mode,expected in [('gst',11200),('none',10000)]:
  st,d=req('/sales','POST',{'uuid':str(uuid.uuid4()),'shop_id':bid,'invoice_no':'E2E-'+mode,'sale_date':'2026-12-17','customer_name':'Synthetic Client','lines':[{'sku':'DEMO-FRAME-001','name':'DEMO frame','qty':1,'rate':100,'gst_pct':12}],'discount':0,'paid':0,'mode':'Cash','gst_mode':mode},manager)
