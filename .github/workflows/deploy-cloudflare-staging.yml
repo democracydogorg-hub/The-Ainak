@@ -51,6 +51,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u -- ainak-cloudflare-staging-patch.zip
           git add .github/workflows/deploy-cloudflare-staging.yml cloudflare/src cloudflare/migrations/0002_full_workflows.sql cloudflare/migrations/0003_demo_seed.sql cloudflare/migrations/0004_branch_stock_returns.sql cloudflare/wrangler.staging.toml pwa DEMO-RESET-STAGING.sql CLIENT-STAGING-TEST-HANDOVER.md tests/e2e_local_acceptance.py AINAK-STAGING-PATCH-README.txt
           git commit -m "Apply isolated Ainak staging bundle"
           git push origin HEAD:cloudflare-staging
