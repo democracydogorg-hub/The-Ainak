@@ -1,5 +1,13 @@
-const CACHE='ainak-lite-shell-v6';
-const SHELL=['/','/index.html','/app.css','/full-parity.css','/app.js','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/ainak-logo.jpg'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('ainak-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).then(r=>{if(r.ok)caches.open(CACHE).then(c=>c.put('/',r.clone()));return r}).catch(()=>caches.match('/').then(r=>r||caches.match('/index.html'))));return}if(SHELL.includes(u.pathname)){e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(x=>{if(x.ok)caches.open(CACHE).then(c=>c.put(e.request,x.clone()));return x})));}});
+const CACHE='ainak-pwa-shell-v3';
+const SHELL=['/pwa/','/pwa/index.html','/pwa/app.css','/pwa/full-parity.css','/pwa/app.js','/pwa/manifest.webmanifest','/pwa/icon.svg','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/ainak-logo.jpg'];
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('ainak-pwa-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',event=>{
+  const u=new URL(event.request.url);
+  if(event.request.method!=='GET'||u.origin!==self.location.origin||!u.pathname.startsWith('/pwa/'))return;
+  if(event.request.mode==='navigate'){
+    event.respondWith(fetch(event.request).then(r=>{const copy=r.clone();caches.open(CACHE).then(c=>c.put('/pwa/index.html',copy));return r}).catch(()=>caches.match('/pwa/index.html')));
+  }else{
+    event.respondWith(caches.match(event.request).then(hit=>hit||fetch(event.request).then(r=>{if(r.ok)caches.open(CACHE).then(c=>c.put(event.request,r.clone()));return r})));
+  }
+});

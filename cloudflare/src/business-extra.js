@@ -2,6 +2,7 @@
 // Every write is idempotent where the client supplies a UUID and uses D1 batch
 // for related rows. Do not expose until the matching migrations are applied.
 const ts=()=>new Date().toISOString();
+const DEFAULT_WHATSAPP_TEMPLATE=`Namaste {{CUSTOMER_NAME}},\n\nThank you for visiting {{BUSINESS_NAME}}.\n\nPlease find attached your bill (Invoice No: {{INVOICE_NUMBER}}).\n\nBill Amount: ₹{{TOTAL_AMOUNT}}\n\nDate: {{BILL_DATE}}\n\nFor any assistance, please contact us.\n\nThank you for your trust!\n\n{{BUSINESS_NAME}}`;
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const bad=(m,s=400)=>json({detail:m},s);
 const paise=x=>Math.round((Number(x)||0)*100);
@@ -15,20 +16,52 @@ async function shopExists(env,id){return env.DB.prepare('SELECT * FROM shops WHE
 
 export async function extendedBusinessRoute(req,env,u,url){
  const p=url.pathname,m=req.method;
+ // Owner branch directory. Historical rows are never deleted; archive is reversible.
+ if(p==='/shops/manage'&&m==='GET'){
+  if(!u)return bad('sign in first',401);if(!owner(u))return bad('only the owner can manage the branch directory',403);
+  const rows=(await env.DB.prepare(`SELECT sh.*,
+    (SELECT COUNT(*) FROM users u2 WHERE u2.shop_id=sh.id AND u2.active=1) active_users,
+    (SELECT COUNT(*) FROM sales s WHERE s.shop_id=sh.id) invoice_count,
+    (SELECT COUNT(*) FROM customers c WHERE c.shop_id=sh.id) customer_count,
+    (SELECT COUNT(*) FROM purchases p WHERE p.shop_id=sh.id) purchase_count,
+    (SELECT COUNT(*) FROM transfers t WHERE t.from_shop=sh.id OR t.to_shop=sh.id) transfer_count
+    FROM shops sh ORDER BY sh.is_hq DESC,sh.created_at,sh.id`).all()).results;
+  return json(rows);
+ }
+ const branchRestore=p.match(/^\/shops\/(\d+)\/restore$/);
+ if(branchRestore&&m==='POST'){
+  if(!u)return bad('sign in first',401);if(!owner(u))return bad('only the owner can restore a branch',403);
+  const id=Number(branchRestore[1]),branch=await env.DB.prepare('SELECT id,created_by,active,is_hq FROM shops WHERE id=?').bind(id).first();
+  if(!branch)return bad('branch not found',404);if(branch.active)return bad('branch is already active',409);
+  await env.DB.batch([env.DB.prepare('UPDATE shops SET active=1,updated_at=? WHERE id=? AND active=0').bind(ts(),id),env.DB.prepare('INSERT INTO audit_log(at,user_email,action,ref,detail) VALUES(?,?,?,?,?)').bind(ts(),u.email,'shop.restore',id,'branch restored; historical records retained')]);
+  return json({ok:true,active:true});
+ }
+ const branchArchive=p.match(/^\/shops\/(\d+)$/);
+ if(branchArchive&&m==='DELETE'){
+  if(!u)return bad('sign in first',401);if(!owner(u))return bad('only the owner can archive a branch',403);
+  const id=Number(branchArchive[1]),branch=await env.DB.prepare('SELECT id,code,created_by,active,is_hq FROM shops WHERE id=?').bind(id).first();
+  if(!branch)return bad('branch not found',404);if(Number(branch.is_hq))return bad('the primary Head Office branch cannot be archived',409);if(!Number(branch.active))return bad('branch is already archived',409);
+  const assigned=Number((await env.DB.prepare('SELECT COUNT(*) c FROM users WHERE shop_id=? AND active=1').bind(id).first())?.c||0);
+  if(assigned)return bad('reassign or disable active staff logins before archiving this branch',409);
+  const t=ts();await env.DB.batch([env.DB.prepare('UPDATE shops SET active=0,updated_at=? WHERE id=? AND active=1').bind(t,id),env.DB.prepare('INSERT INTO audit_log(at,user_email,action,ref,detail) VALUES(?,?,?,?,?)').bind(t,u.email,'shop.archive',branch.code,'soft archive; historical records retained')]);
+  return json({ok:true,active:false,archived:true});
+ }
  // Central invoice contacts: readable by authenticated staff; editable only by owner.
  if(p==='/settings/invoice-contact'&&m==='GET'){
   if(!u)return bad('sign in first',401);
-  const rows=(await env.DB.prepare('SELECT key,value FROM app_settings WHERE key IN (?,?,?)').bind('customer_care_phone','invoice_website','support_email').all()).results;
+  const rows=(await env.DB.prepare('SELECT key,value FROM app_settings WHERE key IN (?,?,?,?)').bind('customer_care_phone','invoice_website','support_email','whatsapp_message_template').all()).results;
   const values=Object.fromEntries(rows.map(x=>[x.key,x.value]));
-  return json({customer_care_phone:values.customer_care_phone||'',website:values.invoice_website||'https://theainak.in',support_email:values.support_email||''});
+  return json({customer_care_phone:values.customer_care_phone||'',website:values.invoice_website||'https://theainak.in',support_email:values.support_email||'',whatsapp_template:values.whatsapp_message_template||DEFAULT_WHATSAPP_TEMPLATE});
  }
  if(p==='/settings/invoice-contact'&&m==='PATCH'){
   if(!u)return bad('sign in first',401);if(!owner(u))return bad('only the owner can edit central invoice contacts',403);
   const b=await body(req);if(!b)return bad('invalid JSON');
-  const map={customer_care_phone:'customer_care_phone',website:'invoice_website',support_email:'support_email'};
+  const map={customer_care_phone:'customer_care_phone',website:'invoice_website',support_email:'support_email',whatsapp_template:'whatsapp_message_template'};
   const t=ts(),q=[];
   for(const [field,key] of Object.entries(map))if(Object.hasOwn(b,field)){
-   const value=String(b[field]||'').trim().slice(0,240);
+   const raw=String(b[field]||'').trim(),max=field==='whatsapp_template'?2000:240;
+   if(raw.length>max)return bad(`${field} must be ${max} characters or fewer`);
+   const value=raw;
    if(field==='website'&&value&&!/^https?:\/\//i.test(value))return bad('website must begin with http:// or https://');
    if(field==='support_email'&&value&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))return bad('enter a valid support email address');
    q.push(env.DB.prepare('INSERT INTO app_settings(key,value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at,updated_by=excluded.updated_by').bind(key,value,t,u.email));
@@ -36,9 +69,9 @@ export async function extendedBusinessRoute(req,env,u,url){
   if(!q.length)return bad('no central invoice contact fields supplied');
   q.push(env.DB.prepare('INSERT INTO audit_log(at,user_email,action,ref,detail) VALUES(?,?,?,?,?)').bind(t,u.email,'invoice.contact.edit','central','customer care, website and email updated'));
   await env.DB.batch(q);
-  const rows=(await env.DB.prepare('SELECT key,value FROM app_settings WHERE key IN (?,?,?)').bind('customer_care_phone','invoice_website','support_email').all()).results;
+  const rows=(await env.DB.prepare('SELECT key,value FROM app_settings WHERE key IN (?,?,?,?)').bind('customer_care_phone','invoice_website','support_email','whatsapp_message_template').all()).results;
   const values=Object.fromEntries(rows.map(x=>[x.key,x.value]));
-  return json({ok:true,customer_care_phone:values.customer_care_phone||'',website:values.invoice_website||'https://theainak.in',support_email:values.support_email||''});
+  return json({ok:true,customer_care_phone:values.customer_care_phone||'',website:values.invoice_website||'https://theainak.in',support_email:values.support_email||'',whatsapp_template:values.whatsapp_message_template||DEFAULT_WHATSAPP_TEMPLATE});
  }
  // Branch manager submits a selected stock return; submitted quantities leave branch-available stock immediately.
  if(p==='/stock/returns/request'&&m==='POST'){
@@ -100,7 +133,7 @@ export async function extendedBusinessRoute(req,env,u,url){
  if(p==='/shops'&&m==='POST'){
   if(!u)return bad('sign in first',401);if(!owner(u))return bad('only the owner can open a branch',403);
   const b=await body(req);if(!b)return bad('invalid JSON');const code=String(b.code||'').trim().toUpperCase(),name=String(b.name||'').trim();if(!code||!name)return bad('branch code and name are required');
-  const t=ts();try{const r=await env.DB.prepare('INSERT INTO shops(code,name,location,address,phone,gstin,upi_id,footer_note,updated_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(code,name,b.location||'',b.address||'',b.phone||'',String(b.gstin||'').toUpperCase(),b.upi_id||'',b.footer_note||'',t).run();const products=(await env.DB.prepare('SELECT id FROM products WHERE active=1').all()).results;await env.DB.batch(products.map(x=>env.DB.prepare('INSERT OR IGNORE INTO stock(shop_id,product_id,qty,updated_at) VALUES(?,?,0,?)').bind(r.meta.last_row_id,x.id,t)));await audit(env,u,'shop.create',code);return json({id:r.meta.last_row_id})}catch{return bad('that shop code already exists',409)}
+  const t=ts();try{const r=await env.DB.prepare('INSERT INTO shops(code,name,location,address,phone,gstin,upi_id,footer_note,updated_at,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(code,name,b.location||'',b.address||'',b.phone||'',String(b.gstin||'').toUpperCase(),b.upi_id||'',b.footer_note||'',t,t,u.email).run();const products=(await env.DB.prepare('SELECT id FROM products WHERE active=1').all()).results;await env.DB.batch(products.map(x=>env.DB.prepare('INSERT OR IGNORE INTO stock(shop_id,product_id,qty,updated_at) VALUES(?,?,0,?)').bind(r.meta.last_row_id,x.id,t)));await audit(env,u,'shop.create',code);return json({id:r.meta.last_row_id,created_at:t,created_by:u.email})}catch{return bad('that shop code already exists',409)}
  }
  const shopMatch=p.match(/^\/shops\/(\d+)$/);
  if(shopMatch&&m==='PATCH'){

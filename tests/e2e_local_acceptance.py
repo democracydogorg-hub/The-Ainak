@@ -31,6 +31,10 @@ for role,email in [('manager','manager.e2e@example.invalid'),('billing','billing
  st,d=req('/users','POST',{'name':role.title()+' User','email':email,'password':'StaffPass123','role':role,'shop_id':bid},owner);ok(st==200,role+' account created by owner')
 st,users=req('/users',token=owner);mid=next(x['id'] for x in users if x['email']=='manager.e2e@example.invalid');
 st,m=req('/auth/login','POST',{'email':'manager.e2e@example.invalid','password':'StaffPass123'});ok(st==200,'branch manager login');manager=m['token']
+st,b=req('/auth/login','POST',{'email':'billing.e2e@example.invalid','password':'StaffPass123'});ok(st==200,'branch billing login');billing=b['token']
+st,d=req('/stock?shop_id='+str(bid),token=billing);ok(st==200,'billing user sees assigned branch stock')
+st,d=req('/stock?shop_id='+str(next(s['id'] for s in shops if not s.get('is_hq') and s['id']!=bid)),token=billing);ok(st==403,'billing user denied other branch stock')
+st,d=req('/reports/profit?from_=2026-12-01&to=2026-12-31',token=billing);ok(st==403,'billing user denied P&L')
 # server-side cost privacy: stock and catalogue
 st,stock=req('/stock?shop_id='+str(bid),token=manager);ok(st==200,'branch stock endpoint allowed for own branch');row=next(x for x in stock['items'] if x['sku']=='DEMO-FRAME-001');ok('cost_paise' not in row and row['mrp_paise']==119900,'branch sees HO MRP but never purchase cost')
 st,products=req('/products',token=manager);ok(st==200 and all('cost_paise' not in x for x in products),'branch catalogue omits purchase costs')
@@ -58,6 +62,23 @@ line=request['items'][0]
 st,d=req('/stock/returns/'+str(request['id'])+'/receive','POST',{'lines':[{'item_id':line['id'],'accepted_qty':1,'disposition':'quarantine'}]},owner);ok(st==200 and d.get('status')=='received','owner accepts quantity and selects quarantine disposition')
 st,mine=req('/stock/returns/mine',token=manager);ok(st==200 and any(x['uuid']==request['uuid'] and x['status']=='received' for x in mine),'branch manager sees completed return status')
 st,backup=req('/admin/backup',token=owner);ok(st==200 and backup.get('format')=='ainak-d1-export-v1','owner-only logical backup export available')
+# Customer/mobile validation is enforced server-side with the exact counter messages.
+base_sale={'uuid':str(uuid.uuid4()),'shop_id':bid,'invoice_no':'E2E-validation','sale_date':'2026-12-17','lines':[{'name':'Synthetic eye-test service','qty':1,'rate':0,'gst_pct':0,'is_service':True}],'discount':0,'paid':0,'mode':'Cash','gst_mode':'none'}
+st,d=req('/sales','POST',{**base_sale,'customer_name':'  ','customer_phone':'1234567890'},billing);ok(st==400 and d.get('detail')=='Please enter customer name before generating the bill.','server rejects blank customer name with exact message')
+st,d=req('/sales','POST',{**base_sale,'uuid':str(uuid.uuid4()),'customer_name':'Synthetic Client','customer_phone':''},billing);ok(st==400 and d.get('detail')=='Please enter customer mobile number.','server rejects missing mobile with exact message')
+st,d=req('/sales','POST',{**base_sale,'uuid':str(uuid.uuid4()),'customer_name':'Synthetic Client','customer_phone':'12345abc90'},billing);ok(st==400 and d.get('detail')=='Please enter a valid 10-digit mobile number.','server rejects invalid mobile with exact message')
+st,d=req('/sales','POST',{**base_sale,'uuid':str(uuid.uuid4()),'customer_name':'Synthetic Client','customer_phone':'1234567890','rx':{'r_sph':'20.25'}},billing);ok(st==400 and 'SPH' in d.get('detail',''),'server rejects Rx values outside range')
+st,d=req('/sales','POST',{**base_sale,'uuid':str(uuid.uuid4()),'customer_name':'Synthetic Client','customer_phone':'1234567890','rx':{'r_sph':'0.00','l_sph':'-0.25','r_cyl':'0.00','l_cyl':'-0.25','r_axis':'180','l_axis':'1','pd':'62','lens_types':'Synthetic lens'}},billing);ok(st==200,'server accepts zero powers and Rx boundary axes')
+# Branch metadata and reversible archive/restore, tested with a new synthetic branch.
+st,branch_new=req('/shops','POST',{'code':'E2E-ARCHIVE','name':'Synthetic Archive Branch','location':'Test only'},owner);ok(st==200 and branch_new.get('created_by')=='owner.e2e@example.invalid' and branch_new.get('created_at'),'new branch records creator and timestamp')
+st,directory=req('/shops/manage',token=owner);entry=next(x for x in directory if x['id']==branch_new['id']);ok(st==200 and entry['invoice_count']==0,'owner sees branch directory and historical counters')
+st,d=req('/shops/'+str(branch_new['id']),'DELETE',token=owner);ok(st==200 and d.get('archived'),'branch archive is soft and reversible')
+st,active=req('/shops',token=owner);ok(st==200 and all(x['id']!=branch_new['id'] for x in active),'archived branch is excluded from active branch picker')
+st,d=req('/shops/'+str(branch_new['id'])+'/restore','POST',{},owner);ok(st==200 and d.get('active'),'archived branch can be restored')
+st,active=req('/shops',token=owner);ok(st==200 and any(x['id']==branch_new['id'] for x in active),'restored branch returns to active branch picker')
+# Assigned billing account can issue a no-GST bill only for its own branch.
+st,d=req('/sales','POST',{'uuid':str(uuid.uuid4()),'shop_id':bid,'invoice_no':'E2E-billing-none','sale_date':'2026-12-17','customer_name':'Synthetic Billing Client','lines':[{'sku':'DEMO-FRAME-001','name':'DEMO frame','qty':1,'rate':100,'gst_pct':12}],'discount':0,'paid':0,'mode':'Cash','gst_mode':'none'},billing);ok(st==200 and d.get('total_paise')==10000,'assigned billing login can create no-GST bill')
+st,d=req('/sales','POST',{'uuid':str(uuid.uuid4()),'shop_id':other_id,'invoice_no':'E2E-billing-cross','sale_date':'2026-12-17','customer_name':'Synthetic Client','lines':[{'sku':'DEMO-FRAME-001','name':'DEMO frame','qty':1,'rate':100,'gst_pct':12}],'discount':0,'paid':0,'mode':'Cash','gst_mode':'none'},billing);ok(st==403,'billing login cannot bill another branch')
 # branches accept with-GST and no-GST billing
 for mode,expected in [('gst',11200),('none',10000)]:
  st,d=req('/sales','POST',{'uuid':str(uuid.uuid4()),'shop_id':bid,'invoice_no':'E2E-'+mode,'sale_date':'2026-12-17','customer_name':'Synthetic Client','lines':[{'sku':'DEMO-FRAME-001','name':'DEMO frame','qty':1,'rate':100,'gst_pct':12}],'discount':0,'paid':0,'mode':'Cash','gst_mode':mode},manager)

@@ -1,15 +1,16 @@
-AINAK STAGING CLIENT-TEST BUNDLE — NOT PRODUCTION
+The Ainak staging patch bundle
 
-This package overlays the latest deployable PWA into the existing pwa/ asset folder and includes additive migrations 0002-0005 plus the staging-only Wrangler config. It intentionally excludes .github/workflows so the GitHub Actions bot never attempts to rewrite its own workflow. First update the existing staging workflow once to include migration 0005 in its git add file list; then upload this ZIP at the repository root on cloudflare-staging. This keeps one deployed PWA path; files are only applied on the cloudflare-staging branch. It contains no credentials or secrets. The existing production wrangler.toml is not included and must remain unchanged. Never deploy this patch to main or production.
+Target only: branch cloudflare-staging; Worker the-ainak-cloudflare-staging; D1 the-ainak-staging; assets /pwa from the existing PWA files.
 
-Authentication compatibility: PBKDF2-SHA256 uses 100000 iterations, the Cloudflare Workers WebCrypto maximum. The prior 210000 setting caused /auth/bootstrap to fail before writing a user.
+This bundle contains the updated staging PWA and Worker sources, additive migration 0006, and the staging deployment workflow. It does not include production configs, production D1 identifiers, customer data, or credentials.
 
-Migration 0003 creates three clearly synthetic DEMO ONLY products, with 20 units per demo SKU at every active branch. Migration 0004 provides branch-manager return requests and owner-reviewed HO receipt/disposition (saleable, quarantine, write-off). Branch-returned quantities are removed from branch-available stock while in transit; unaccepted quantities are restored to the branch. Quarantine is never included in sellable stock.
+Deployment procedure:
+1) In GitHub, open the Ainak repository and select branch cloudflare-staging.
+2) Upload this archive's contents? No. Upload the ZIP itself named exactly ainak-cloudflare-staging-patch.zip to the repository root (Add file > Upload files) and commit that ZIP to cloudflare-staging.
+3) Before running Actions, check repository Settings > Environments > staging. Verify vars.D1_DATABASE_ID identifies only the existing staging D1 the-ainak-staging. Verify secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and BOOTSTRAP_SECRET are present and scoped to staging. Never paste secrets into chat or source.
+4) Actions > Apply and deploy Ainak staging bundle > Run workflow. Select cloudflare-staging, enter APPLY-AND-DEPLOY-STAGING, then run.
+5) Wait for all steps. The workflow safely extracts the bundle, commits the source to cloudflare-staging, checks source and staging target, applies pending migrations to the staging D1, deploys the staging Worker/PWA, and reapplies the staging-only bootstrap secret.
+6) If any check fails, stop. Do not run migrations/deploy by hand, do not reset staging, and do not retry a failed migration until the D1 migration status and backups are checked.
+7) After a successful run, use https://test.theainak.in in a fresh/private browser context. Test synthetic customer information only. Verify /health and /version via the deployed Worker API, sign-in with an existing staging owner account, branch permissions, GST/no-GST invoice PDF, prescription OD/OS + PD/lens centered layout, PDF download, WhatsApp template and share fallback, branch archive/restore, and existing billing/history. Do not use first-time setup on a populated D1.
 
-DEMO-RESET-STAGING.sql is destructive: it clears staging operational/test records, return/quarantine records, and DEMO-* catalogue/stock while retaining branch rows and owner logins. Use only on the isolated staging D1 before any real data is imported. It is not a production cleanup script.
-
-Local Wrangler/D1 end-to-end checks passed for owner/manager/billing account management, branch MRP visibility with cost privacy, role-restricted purchases/P&L, and GST/no-GST branch bill totals. The repeatable local suite is tests/e2e_local_acceptance.py. This does not validate a remote staging deployment or client devices.
-
-ZIP-based GitHub Actions workflow: the existing workflow must already be on cloudflare-staging and its git add list must include cloudflare/migrations/0005_invoice_central_contact.sql. This ZIP intentionally excludes the workflow file so the Actions bot commit does not touch .github/workflows. Upload this ZIP to that branch's repository root as ainak-cloudflare-staging-patch.zip. In GitHub Settings > Environments > staging, configure secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, BOOTSTRAP_SECRET and variable D1_DATABASE_ID. Never paste any secret into chat. Then run Actions > Apply and deploy Ainak staging bundle on the cloudflare-staging branch and type APPLY-AND-DEPLOY-STAGING. The workflow unpacks and commits source to that branch, applies staging D1 migrations, deploys the separate staging Worker/PWA, then installs the bootstrap secret on first deployment. It refuses to run from any branch other than cloudflare-staging.
-
-Client handover is conditional. Test role restrictions, purchases/transfers, branch returns, billing, offline/reconnect, returns/delivery, reports, audit and backups in staging. Do not claim full feature parity or production readiness until each acceptance test passes.
+No production domain, production D1, theainak.in apex, or app.theainak.in routing is changed by this workflow. Do not use real customer information in staging acceptance.
