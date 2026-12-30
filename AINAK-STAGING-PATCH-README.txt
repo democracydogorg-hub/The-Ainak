@@ -2,7 +2,7 @@ The Ainak staging patch bundle — centered Rx table correction
 
 Target only: branch cloudflare-staging; Worker the-ainak-cloudflare-staging; D1 the-ainak-staging; assets /pwa.
 
-This update fixes the generated PDF eye-test layout. The previous generated invoice compressed multiple Rx parameters into combined text lines. The corrected output uses a centered bordered Rx table with Parameter, Right Eye (OD), and Left Eye (OS) columns and separate rows for SPH, CYL, AXIS, Near/Add, and vision values. PD, lens selection, and notes remain distinct. It also includes the staging PWA/Worker files and additive branch metadata / WhatsApp template migration. It contains no customer records or credentials.
+This update fixes the generated PDF eye-test layout. The previous generated invoice compressed multiple Rx parameters into combined text lines. The corrected output uses a centered bordered Rx table with Parameter, Right Eye (OD), and Left Eye (OS) columns and separate rows for SPH, CYL, AXIS, Near/Add, and vision values. PD, lens selection, and notes remain distinct. This release also changes Near/Add controls to positive-only +1.00 through +3.50 in 0.25 steps (with matching Worker validation), provides a searchable scrollable stock-transfer SKU list, and bumps the PWA shell cache so deployed clients receive the update. It contains no customer records or credentials.
 
 Staging re-deploy:
 1) Upload this archive itself, named exactly ainak-cloudflare-staging-patch.zip, to the repository root on cloudflare-staging and commit the upload.
