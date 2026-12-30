@@ -96,8 +96,23 @@ async function makeInvoicePdf(s,items){
  const rxFields=[rx.doctor,rx.r_sph,rx.r_cyl,rx.r_axis,rx.l_sph,rx.l_cyl,rx.l_axis,rx.r_near_add,rx.l_near_add,rx.r_vision_without_glass,rx.l_vision_without_glass,rx.r_vision_with_glass,rx.l_vision_with_glass,rx.pd,rx.lens_types,rx.notes];
  const rxBottom=sumTop-120-15;let footerAnchor=sumTop;
  if(rxFields.some(v=>String(v||'').trim())){
-  const h=155,ry=rxBottom-h;footerAnchor=ry;
-  ops.push('0.93 0.96 0.96 rg 80 '+ry+' 435 '+h+' re f','0.80 0.88 0.88 RG 0.7 w 80 '+ry+' 435 '+h+' re S',txt(90,ry+139,8,'EYE TEST / POWER (Rx)','0.07 0.45 0.42'),txt(90,ry+124,7,'Prescription '+s.invoice_no+' · Doctor: '+(rx.doctor||'-'),'0.32 0.40 0.44'),txt(260,ry+108,7,'R (RE)','0.07 0.45 0.42'),txt(405,ry+108,7,'L (LE)','0.07 0.45 0.42'),txt(90,ry+93,7,'Distance SPH / CYL / Axis','0.20 0.27 0.31'),txt(240,ry+93,7,`${rx.r_sph||'-'} / ${rx.r_cyl||'-'} / ${rx.r_axis||'-'}`),txt(385,ry+93,7,`${rx.l_sph||'-'} / ${rx.l_cyl||'-'} / ${rx.l_axis||'-'}`),txt(90,ry+78,7,'Near / add','0.20 0.27 0.31'),txt(240,ry+78,7,rx.r_near_add||'-'),txt(385,ry+78,7,rx.l_near_add||'-'),txt(90,ry+63,7,'Vision without glass','0.20 0.27 0.31'),txt(240,ry+63,7,rx.r_vision_without_glass||'-'),txt(385,ry+63,7,rx.l_vision_without_glass||'-'),txt(90,ry+48,7,'Vision with glass','0.20 0.27 0.31'),txt(240,ry+48,7,rx.r_vision_with_glass||'-'),txt(385,ry+48,7,rx.l_vision_with_glass||'-'),txt(90,ry+33,7,'PD (Pupillary Distance)','0.20 0.27 0.31'),txt(240,ry+33,7,`${rx.pd||'-'} mm`),txt(90,ry+18,7,'Lens selection','0.20 0.27 0.31'),txt(240,ry+18,7,rx.lens_types||'-'),txt(90,ry+3,6,'Notes: '+compact(rx.notes||'-').slice(0,88),'0.32 0.40 0.44'));
+  // Center the complete Rx table on the page, with independent columns for OD and OS.
+  const h=225,ry=rxBottom-h;footerAnchor=ry;const x0=40,w=515,x1=190,x2=372.5,x3=555;
+  const top=ry+151,rowYs=[top-25,top-43,top-61,top-79,top-97,top-115,top-133];
+  ops.push('0.95 0.97 0.97 rg '+x0+' '+ry+' '+w+' '+h+' re f','0.78 0.86 0.87 RG 0.8 w '+x0+' '+ry+' '+w+' '+h+' re S',txt(218,ry+207,9,'EYE TEST / PRESCRIPTION','0.07 0.45 0.42'));
+  // Center heading using fixed visual center alignment through text anchor estimate.
+  ops.push(txt(50,ry+190,7,'Doctor: '+(rx.doctor||'—'),'0.32 0.40 0.44'));
+  ops.push('0.07 0.45 0.42 rg '+x0+' '+(top-18)+' '+w+' 18 re f',txt(50,top-12,7,'PARAMETER','1 1 1'),txt(236,top-12,7,'RIGHT EYE (OD)','1 1 1'),txt(418,top-12,7,'LEFT EYE (OS)','1 1 1'));
+  const rows=[['Distance SPH',rx.r_sph,rx.l_sph],['CYL',rx.r_cyl,rx.l_cyl],['AXIS',rx.r_axis,rx.l_axis],['Near / Add',rx.r_near_add,rx.l_near_add],['Vision without glass',rx.r_vision_without_glass,rx.l_vision_without_glass],['Vision with glass',rx.r_vision_with_glass,rx.l_vision_with_glass]];
+  for(let i=0;i<rows.length;i++){
+   const [label,right,left]=rows[i],y=rowYs[i];
+   if(i%2===1)ops.push('0.98 0.99 0.99 rg '+x0+' '+(y-6)+' '+w+' 18 re f');
+   ops.push(txt(50,y,7,label,'0.20 0.27 0.31'),txt(236,y,7,String(right||'—')),txt(418,y,7,String(left||'—')));
+   ops.push('0.82 0.87 0.89 RG 0.35 w '+x0+' '+(y-9)+' m '+x3+' '+(y-9)+' l S');
+  }
+  ops.push('0.82 0.87 0.89 RG 0.4 w '+x1+' '+(top-18)+' m '+x1+' '+(ry+54)+' l S',x2+' '+(top-18)+' m '+x2+' '+(ry+54)+' l S');
+  ops.push(txt(50,ry+39,7,'PD (Pupillary Distance)','0.20 0.27 0.31'),txt(180,ry+39,7,(rx.pd?String(rx.pd)+' mm':'—')),txt(300,ry+39,7,'Lens selection','0.20 0.27 0.31'),txt(390,ry+39,7,rx.lens_types||'—'));
+  ops.push(txt(50,ry+20,7,'Notes: '+compact(rx.notes||'—').slice(0,92),'0.32 0.40 0.44'));
  }
  // Footer includes editable branch contact fields; Settings is the source of truth.
  const footerTop=Math.max(117,footerAnchor-18),footerY=footerTop-66,contacts=state.invoiceContact||{};
